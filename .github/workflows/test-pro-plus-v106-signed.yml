@@ -1,0 +1,43 @@
+name: Verify exact signed Test Pro+ 1.0.6
+on:
+  push:
+    branches: [candidate/test-pro-plus-v106-download]
+    paths: ['downloads/Test-Pro-Plus-Test-1.0.6.apk','qa/signed-v106-smoke.py','.github/workflows/test-pro-plus-v106-signed.yml']
+permissions:
+  contents: read
+jobs:
+  signed-native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: android-actions/setup-android@v3
+        with: {packages: 'platform-tools platforms;android-36 build-tools;36.0.0'}
+      - name: Audit exactly the two signed APKs
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 2 https://github.com/FatihKoc81/PlayTest-Downloads/releases/download/test-pro-plus-v105/Test-Pro-Plus-Test-1.0.5.apk -o old.apk
+          echo '77694987e6dbe90ae39a45a29928eebca468a6a6e366904f8e9ff38fefcc0dbd  old.apk' | sha256sum -c
+          echo '2268a0bf44d3bdf5bee5a0da987bb62790981f1fbdac8265e9cdf08ee5b17c33  downloads/Test-Pro-Plus-Test-1.0.6.apk' | sha256sum -c
+          test "$(stat -c%s downloads/Test-Pro-Plus-Test-1.0.6.apk)" = 135871
+          for a in old.apk downloads/Test-Pro-Plus-Test-1.0.6.apk; do
+            "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$a" | tee cert.log
+            grep -F '893a564557d72f0f186110e4ce4cd19503c4f31ae48377680563d64b9ce64c10' cert.log
+          done
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: google_apis
+          arch: x86_64
+          profile: pixel_4
+          disable-animations: true
+          script: python3 qa/signed-v106-smoke.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: test-pro-plus-v106-signed-native, path: signed-native/, retention-days: 7}
