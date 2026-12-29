@@ -1,0 +1,38 @@
+name: Verify real Test Pro+ 1.0.4-to-1.0.5 online updater
+on:
+  push:
+    branches: [candidate/test-pro-plus-v105-update-proof]
+    paths: ['qa/live-v105-update.py','.github/workflows/live-v105-update.yml']
+permissions:
+  contents: read
+jobs:
+  real-update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: android-actions/setup-android@v3
+        with: {packages: 'platform-tools platforms;android-36 build-tools;36.0.0'}
+      - name: Fetch exact already published APKs
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 https://github.com/FatihKoc81/PlayTest-Downloads/releases/download/test-pro-plus-v104/Test-Pro-Plus-Test-1.0.4.apk -o old.apk
+          curl -fsSL --retry 3 https://github.com/FatihKoc81/PlayTest-Downloads/releases/download/test-pro-plus-v105/Test-Pro-Plus-Test-1.0.5.apk -o new.apk
+          echo '67912f47a67a093e0fac54d7f5e8ebda68d83c2ed1b019a9360efa660d535af6  old.apk' | sha256sum -c
+          echo '77694987e6dbe90ae39a45a29928eebca468a6a6e366904f8e9ff38fefcc0dbd  new.apk' | sha256sum -c
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: google_apis
+          arch: x86_64
+          profile: pixel_4
+          disable-animations: true
+          script: python3 qa/live-v105-update.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: test-pro-plus-real-v105-update-proof, path: signed-native/, retention-days: 7}
