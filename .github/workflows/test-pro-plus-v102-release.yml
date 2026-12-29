@@ -1,0 +1,37 @@
+name: Publish exact Test Pro+ 1.0.2 APK asset
+on:
+  push:
+    branches: [candidate/test-pro-plus-v102-download]
+    paths: ['downloads/Test-Pro-Plus-Test-1.0.2.apk','.github/workflows/test-pro-plus-v102-release.yml']
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.repository == 'FatihKoc81/PlayTest-Downloads' && github.ref == 'refs/heads/candidate/test-pro-plus-v102-download' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: android-actions/setup-android@v3
+        with: {packages: 'platform-tools build-tools;36.0.0'}
+      - name: Verify and publish immutable name-only test APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd downloads
+          file=Test-Pro-Plus-Test-1.0.2.apk
+          tag=test-pro-plus-v102
+          repo=FatihKoc81/PlayTest-Downloads
+          test "$(stat -c%s "$file")" = 82623
+          printf '%s  %s\n' 915febea4985b76311fb55ebe350a72531b204d1a9ce1cac76de5e01896f0a72 "$file" | sha256sum --check --strict
+          SDK="$ANDROID_HOME/build-tools/36.0.0"
+          "$SDK/apksigner" verify --print-certs "$file" | grep -F 'Signer #1 certificate SHA-256 digest: 893a564557d72f0f186110e4ce4cd19503c4f31ae48377680563d64b9ce64c10'
+          "$SDK/aapt" dump badging "$file" | grep -F "package: name='com.fatihkoc.testersqajournal.testbuild' versionCode='3' versionName='1.0.2-test'"
+          "$SDK/aapt" dump badging "$file" | grep -F "application-label:'Test Pro+'"
+          if gh api "repos/$repo/releases/tags/$tag" >/dev/null 2>&1; then echo 'Existing release, no overwrite'; exit 1; fi
+          if gh api "repos/$repo/git/ref/tags/$tag" >/dev/null 2>&1; then echo 'Existing tag, no overwrite'; exit 1; fi
+          gh release create "$tag" "$file" --repo "$repo" --target "$GITHUB_SHA" --prerelease --latest=false --title 'Test Pro+ Test 1.0.2' --notes 'Test Pro+ adi, mevcut neon ikon korunur. Turkce/English ve yerel kayitlar korunur. Ayni Test imzasi, mevcut 1.0.1 Test ustune guncelleme; Play degismedi. SHA-256: 915febea4985b76311fb55ebe350a72531b204d1a9ce1cac76de5e01896f0a72'
+          test "$(gh api repos/$repo/releases/tags/$tag --jq '.assets[] | select(.name=="Test-Pro-Plus-Test-1.0.2.apk") | .digest')" = "sha256:915febea4985b76311fb55ebe350a72531b204d1a9ce1cac76de5e01896f0a72"
+          test "$(gh api repos/$repo/releases/tags/$tag --jq '.assets[] | select(.name=="Test-Pro-Plus-Test-1.0.2.apk") | .size')" = 82623

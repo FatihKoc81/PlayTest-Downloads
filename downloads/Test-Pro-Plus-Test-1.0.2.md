@@ -1,0 +1,2 @@
+# Test Pro+ Test 1.0.2
+Standalone Test package com.fatihkoc.testersqajournal.testbuild, versionCode 3. Approved exact display name Test Pro+; previous neon icon remains unchanged until new visual approval. Turkish/English UI and existing Test journal preserved. Same dedicated Test certificate 893a564557d72f0f186110e4ce4cd19503c4f31ae48377680563d64b9ce64c10. SHA256 915febea4985b76311fb55ebe350a72531b204d1a9ce1cac76de5e01896f0a72, bytes82623. No Google Play upload or production changes.
