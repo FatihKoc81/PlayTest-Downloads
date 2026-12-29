@@ -1,0 +1,36 @@
+name: Publish exact QA Journal Test 1.0.1 APK asset
+on:
+  push:
+    branches: [candidate/qa-journal-test-v101-download]
+    paths: ['downloads/QA-Journal-Test-1.0.1.apk','.github/workflows/qa-journal-test-v101-release.yml']
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.repository == 'FatihKoc81/PlayTest-Downloads' && github.ref == 'refs/heads/candidate/qa-journal-test-v101-download' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: android-actions/setup-android@v3
+        with: {packages: 'platform-tools build-tools;36.0.0'}
+      - name: Verify and publish only immutable test APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd downloads
+          file=QA-Journal-Test-1.0.1.apk
+          tag=qa-journal-test-v101
+          repo=FatihKoc81/PlayTest-Downloads
+          test "$(stat -c%s "$file")" = 82623
+          printf '%s  %s\n' 30030ad0c76a2d36cb98c4c2c5d500d3f89256c1326d079f36614f76e9d6ef3c "$file" | sha256sum --check --strict
+          SDK="$ANDROID_HOME/build-tools/36.0.0"
+          "$SDK/apksigner" verify --print-certs "$file" | grep -F 'Signer #1 certificate SHA-256 digest: 893a564557d72f0f186110e4ce4cd19503c4f31ae48377680563d64b9ce64c10'
+          "$SDK/aapt" dump badging "$file" | grep -F "package: name='com.fatihkoc.testersqajournal.testbuild' versionCode='2' versionName='1.0.1-test'"
+          if gh api "repos/$repo/releases/tags/$tag" >/dev/null 2>&1; then echo 'Existing release, no overwrite'; exit 1; fi
+          if gh api "repos/$repo/git/ref/tags/$tag" >/dev/null 2>&1; then echo 'Existing tag, no overwrite'; exit 1; fi
+          gh release create "$tag" "$file" --repo "$repo" --target "$GITHUB_SHA" --prerelease --latest=false --title 'QA Journal Test 1.0.1' --notes 'Turkce acilis ve English secenegi; dil ve yerel kayitlar kalici. Ayri Test uygulamasi, Play kurulumunun uzerine kurulmaz. Play degismedi. SHA-256: 30030ad0c76a2d36cb98c4c2c5d500d3f89256c1326d079f36614f76e9d6ef3c'
+          test "$(gh api repos/$repo/releases/tags/$tag --jq '.assets[] | select(.name=="QA-Journal-Test-1.0.1.apk") | .digest')" = "sha256:30030ad0c76a2d36cb98c4c2c5d500d3f89256c1326d079f36614f76e9d6ef3c"
+          test "$(gh api repos/$repo/releases/tags/$tag --jq '.assets[] | select(.name=="QA-Journal-Test-1.0.1.apk") | .size')" = 82623
