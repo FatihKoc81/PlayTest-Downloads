@@ -1,0 +1,24 @@
+name: Publish verified Test Pro+ 1.0.5
+on:
+  push:
+    branches: [candidate/test-pro-plus-v105-download]
+    paths: ['.github/workflows/publish-test-pro-plus-v105.yml']
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - name: Validate and publish immutable version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          apk=downloads/Test-Pro-Plus-Test-1.0.5.apk
+          echo '77694987e6dbe90ae39a45a29928eebca468a6a6e366904f8e9ff38fefcc0dbd  downloads/Test-Pro-Plus-Test-1.0.5.apk' | sha256sum -c
+          test "$(stat -c%s "$apk")" = 135871
+          ! gh release view test-pro-plus-v105 --repo "$GITHUB_REPOSITORY"
+          gh release create test-pro-plus-v105 "$apk" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title 'Test Pro+ 1.0.5 Test' --notes 'Seven official Google Play test pages, each with independent personal QA journal; Turkish-only first entry and English in settings. Existing general records, approved branding, Test update channel and signer preserved. No automatic enrollment, verified tester count, or Google Play submission.' --prerelease --latest=false
+          gh release view test-pro-plus-v105 --json assets --jq '.assets[] | [.name,.size,.digest] | @tsv'
