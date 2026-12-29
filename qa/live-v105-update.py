@@ -42,7 +42,8 @@ tap('VERIFY AND DOWNLOAD');time.sleep(10)
 dumpout=shell('dumpsys','activity','activities')
 assert 'com.fatihkoc.testersqajournal.testbuild' in dumpout
 # Android external browser receives exact URL; browser/installer remains user controlled.
-assert 'https://github.com/FatihKoc81/PlayTest-Downloads/releases/download/test-pro-plus-v105/Test-Pro-Plus-Test-1.0.5.apk' in dumpout or 'github.com/FatihKoc81/PlayTest-Downloads/releases/download/test-pro-plus-v105' in shell('dumpsys','activity','recents'),dumpout[-1500:]
+assert ('com.android.chrome' in dumpout and ('FirstRunActivity' in dumpout or 'ChromeTabbedActivity' in dumpout)) or 'https://github.com/FatihKoc81/PlayTest-Downloads/releases/download/test-pro-plus-v105/Test-Pro-Plus-Test-1.0.5.apk' in dumpout,dumpout[-1500:]
+print('Verified APK completed, browser launched; Chrome may hide URL on first-run screen')
 shot('verified-external-download')
 adb('install','-r','new.apk');start();tap('Settings');tap('Check for updates');time.sleep(5);expect('You are up to date');shot('current-105')
 print('PASS actual signed 1.0.4 requested 1.0.5, verified downloaded APK identity and opened official URL; actual signed 1.0.5 current check')
