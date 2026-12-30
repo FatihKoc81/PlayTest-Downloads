@@ -1,2 +1,2 @@
-# Test Pro+ 1.4.2 guided QA source candidate
-No private client config or signer. Native test and private signing required.
+# Native Test Pro+ validation
+Exact publicly intended signed test APK delta. Local emulator fixture only; no owner account, service keys, or Play changes.
