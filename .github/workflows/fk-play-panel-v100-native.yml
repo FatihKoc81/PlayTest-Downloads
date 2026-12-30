@@ -1,0 +1,47 @@
+name: Verify FK Play Panel owner dashboard (fixture-only, free public runner)
+on:
+  push:
+    branches: [candidate/fk-play-panel-v100]
+    paths: ['downloads/FK-Play-Panel-Test-1.0.0.apk','qa/fk-play-panel-v100-native.py','.github/workflows/fk-play-panel-v100-native.yml']
+permissions:
+  contents: write
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: android-actions/setup-android@v3
+        with: {packages: 'platform-tools platforms;android-36 build-tools;36.0.0'}
+      - name: Verify exact local signed APK and absence of Android permissions
+        run: |
+          set -euo pipefail
+          echo 'b5c8216c32ce64651e5a5f32bebc7bfce32e2073d34a03456bb61b962e7e015c  downloads/FK-Play-Panel-Test-1.0.0.apk' | sha256sum -c
+          test "$(stat -c%s downloads/FK-Play-Panel-Test-1.0.0.apk)" = 29146
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs downloads/FK-Play-Panel-Test-1.0.0.apk | tee cert.log
+          grep -F '12875cdaaee296b201dbadf1455c5948c0efc40dbf36a0e1c5f88434c4961d42' cert.log
+          "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging downloads/FK-Play-Panel-Test-1.0.0.apk | tee manifest.log
+          ! grep '^uses-permission:' manifest.log
+      - name: Enable emulator KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: google_apis
+          arch: x86_64
+          profile: pixel_4
+          disable-animations: true
+          script: python3 qa/fk-play-panel-v100-native.py
+      - name: Publish only fixture or empty screen evidence, no private stats
+        run: |
+          set -euo pipefail
+          mkdir -p evidence/fk-play-panel-v100
+          cp panel-native/*.png evidence/fk-play-panel-v100/
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add evidence/fk-play-panel-v100
+          git commit -m 'Verified native FK Play Panel fixture-only UI evidence'
+          git push origin HEAD:"$GITHUB_REF_NAME"

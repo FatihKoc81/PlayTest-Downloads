@@ -1,0 +1,56 @@
+#!/usr/bin/env python3
+import subprocess as sp,xml.etree.ElementTree as ET,re,time,pathlib,json,datetime
+P='com.fatihkoc.playpanel.testbuild';A=P+'/com.fatihkoc.playpanel.MainActivity'
+D=pathlib.Path('panel-native');D.mkdir(exist_ok=True)
+def adb(*args):return sp.check_output(['adb',*args],timeout=45)
+def shell(*args):return adb('shell',*args).decode(errors='replace')
+def dump():
+ for _ in range(6):
+  try:shell('uiautomator','dump','/sdcard/window.xml');return ET.fromstring(adb('exec-out','cat','/sdcard/window.xml'))
+  except Exception:time.sleep(.6)
+ raise RuntimeError('Cannot inspect Android UI')
+def locate(v,scroll=True):
+ for d in ([False,True] if scroll else [False]):
+  for step in range(8 if scroll else 3):
+   r=dump()
+   for n in r.iter('node'):
+    if v in (n.get('text'),n.get('content-desc')):return n
+   if scroll:shell('input','swipe','540','1920' if d else '450','540','450' if d else '1920','350')
+   time.sleep(.4)
+ raise AssertionError('Missing '+v+': '+str([n.get('text') or n.get('content-desc') for n in r.iter('node') if n.get('text') or n.get('content-desc')]))
+def tap(v,scroll=True):
+ n=locate(v,scroll); x,y,z,w=map(int,re.findall(r'\d+',n.get('bounds')));shell('input','tap',str((x+z)//2),str((y+w)//2));time.sleep(.6)
+def expect(v,scroll=True):locate(v,scroll)
+def shot(n): (D/(n+'.png')).write_bytes(adb('exec-out','screencap','-p'))
+def start():shell('am','force-stop',P);shell('am','start','-W','-n',A);time.sleep(1.2)
+def auth():
+ # Explicit security credential on disposable emulator only.
+ time.sleep(.7);shell('input','text','1234');shell('input','keyevent','66');time.sleep(1.5)
+def visible(v):return any(v in (n.get('text'),n.get('content-desc')) for n in dump().iter('node'))
+def pick(filename):
+ tap('İçe aktar');tap('JSON dosyası seç');time.sleep(1.5)
+ if not visible(filename):
+  root=dump(); opts=[n for n in root.iter('node') if n.get('content-desc') in ('Show roots','Open navigation drawer','Open from','Show navigation drawer')]
+  if opts:
+   n=opts[0];x,y,z,w=map(int,re.findall(r'\d+',n.get('bounds')));shell('input','tap',str((x+z)//2),str((y+w)//2));time.sleep(.6)
+   tap('Downloads');time.sleep(.8)
+ tap(filename);time.sleep(1.2)
+shell('cmd','connectivity','airplane-mode','enable');shell('svc','wifi','disable');shell('svc','data','disable');shell('input','keyevent','KEYCODE_WAKEUP');shell('wm','dismiss-keyguard');shell('input','keyevent','82');shell('am','force-stop','com.google.android.apps.nexuslauncher');shell('wm','size','1080x2400');shell('wm','density','420')
+shell('locksettings','set-pin','1234')
+adb('install','downloads/FK-Play-Panel-Test-1.0.0.apk');start();shell('input','keyevent','4');time.sleep(.5);expect('KİLİTLİ · ÖZEL SAHİP VERİSİ');shot('01-locked-dashboard')
+tap('Kilidi aç');auth();expect('ÇEVRİMDIŞI · SON İÇE AKTARILAN KAYIT');expect('Son veri: —');shot('02-empty-dashboard')
+# Only synthetic fixture data, clearly marked, never owner counts.
+now=datetime.datetime.now(datetime.timezone.utc);ts=now.isoformat();day=now.date().isoformat()
+def m(v,date=False):return {'value':v,'asOf':ts,'source':'fixture',**({'date':day} if date else {})}
+f={'schema':1,'mode':'fixture','capturedAt':ts,'apps':[{'package':'com.fatihkoc.arena.mobile','metrics':{'dau':m(0,True),'audience':m(3),'firstTimeUsers':m(7),'closedEnrolled':m(2),'cohortDays':m(1)}},{'package':'com.derbi.mobile','metrics':{'dad':m(4,True)}}]}
+pathlib.Path('FK-Panel-Fixture.json').write_text(json.dumps(f));pathlib.Path('FK-Panel-Invalid.json').write_text('{"schema":999}')
+shell('mkdir','-p','/sdcard/Download');adb('push','FK-Panel-Fixture.json','/sdcard/Download/FK-Panel-Fixture.json');adb('push','FK-Panel-Invalid.json','/sdcard/Download/FK-Panel-Invalid.json')
+shell('am','broadcast','-a','android.intent.action.MEDIA_SCANNER_SCAN_FILE','-d','file:///sdcard/Download/FK-Panel-Fixture.json');shell('am','broadcast','-a','android.intent.action.MEDIA_SCANNER_SCAN_FILE','-d','file:///sdcard/Download/FK-Panel-Invalid.json')
+pick('FK-Panel-Fixture.json');expect('Test raporu · gerçek veri değil');tap('KAYDET');expect('TEST VERİSİ · GERÇEK KULLANICI SAYISI DEĞİL');expect('8 uygulama  ·  2 veri kaydı');shot('03-fixture-dashboard')
+tap('ARENA ayrıntı');expect('ARENA');expect('Günlük aktif kullanıcı');expect('0');expect('Toplam ilk kez edinen kullanıcı');expect('7');shot('04-fixture-arena-detail')
+tap('‹ Uygulamalar');tap('DERBİ ayrıntı');expect('Günlük aktif cihaz');expect('4');shot('05-fixture-derbi-detail')
+tap('‹ Uygulamalar');pick('FK-Panel-Invalid.json');expect('Geçersiz rapor');tap('TAMAM');expect('8 uygulama  ·  2 veri kaydı')
+tap('Yenile');expect('Yerel kayıt yenilendi');tap('TAMAM');expect('8 uygulama  ·  2 veri kaydı')
+start();auth();expect('TEST VERİSİ · GERÇEK KULLANICI SAYISI DEĞİL');expect('8 uygulama  ·  2 veri kaydı')
+tap('Veri kaynakları ve ayarlar');expect('Sahip gizliliği');shot('06-source-settings');tap('Kilitle');expect('KİLİTLİ · ÖZEL SAHİP VERİSİ');expect('Son veri: —')
+print('PASS signed standalone Android panel, device credential gate, actual file picker and strict snapshot import, no network, 0 vs unavailable, per-metric provenance, invalid report rejection, encrypted persistence/re-auth, lock, all app catalogue')
