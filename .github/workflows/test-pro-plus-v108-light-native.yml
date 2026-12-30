@@ -1,0 +1,51 @@
+name: Verify exact signed Test Pro+ 1.0.8 light design (public runner)
+on:
+  push:
+    branches: [candidate/test-pro-plus-v107-light-download]
+    paths: ['downloads/Test-Pro-Plus-Test-1.0.8.apk','qa/signed-v108-light-ui.py','.github/workflows/test-pro-plus-v108-light-native.yml']
+permissions:
+  contents: write
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: android-actions/setup-android@v3
+        with: {packages: 'platform-tools platforms;android-36 build-tools;36.0.0'}
+      - name: Verify exact locally signed and previous public release bytes
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 2 https://github.com/FatihKoc81/PlayTest-Downloads/releases/download/test-pro-plus-v106/Test-Pro-Plus-Test-1.0.6.apk -o old.apk
+          echo '2268a0bf44d3bdf5bee5a0da987bb62790981f1fbdac8265e9cdf08ee5b17c33  old.apk' | sha256sum -c
+          echo 'defee0bcd56b33505a65b49280b7064226ae7c28e777a6d70b113675d399532c  downloads/Test-Pro-Plus-Test-1.0.8.apk' | sha256sum -c
+          test "$(stat -c%s downloads/Test-Pro-Plus-Test-1.0.8.apk)" = 148159
+          curl -fsSL --retry 2 https://github.com/FatihKoc81/PlayTest-Downloads/releases/download/test-pro-plus-v107/Test-Pro-Plus-Test-1.0.7.apk -o v107.apk
+          echo '4feec406721d473b89b49b37995e23c6bbd49b2227b24d0d64e9057b6dbf485b  v107.apk' | sha256sum -c
+          for a in old.apk v107.apk downloads/Test-Pro-Plus-Test-1.0.8.apk; do
+            "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$a" | tee cert.log
+            grep -F '893a564557d72f0f186110e4ce4cd19503c4f31ae48377680563d64b9ce64c10' cert.log
+          done
+      - name: Enable emulator KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: google_apis
+          arch: x86_64
+          profile: pixel_4
+          disable-animations: true
+          script: python3 qa/signed-v108-light-ui.py
+      - name: Record public app-screen evidence only, no artifact storage or private data
+        run: |
+          set -euo pipefail
+          mkdir -p evidence/v108-light
+          cp signed-native/*.png evidence/v108-light/
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add evidence/v108-light
+          git commit -m 'Verified exact signed APK UI evidence (disposable local fixture)'
+          git push origin HEAD:"$GITHUB_REF_NAME"
