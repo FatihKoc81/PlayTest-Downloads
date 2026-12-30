@@ -15,7 +15,7 @@ import android.widget.*;
 final class LoginScreen {
     private static final int INK=0xff17163a,GRAY=0xff6a687c,PURPLE=0xff4321d9,LAV=0xffeeeafe,LINE=0xffd7d2ea,WHITE=0xffffffff;
     private final MainActivity a;private final CloudLogin cloud;
-    private LinearLayout body;private boolean busy;
+    private LinearLayout body;private boolean busy;private int airy;
     LoginScreen(MainActivity a,CloudLogin cloud){this.a=a;this.cloud=cloud;}
     private int d(int n){return a.dp(n);}private String q(String tr,String en){return a.q(tr,en);}
     private GradientDrawable bg(int col,int radius,int stroke){return stroke==0?a.bg(col,radius):a.outline(col,radius,stroke);}
@@ -26,7 +26,7 @@ final class LoginScreen {
     private void click(View x,Runnable run){x.setFocusable(true);x.setClickable(true);x.setOnClickListener(v->{if(!busy)run.run();});}
     private TextView control(String title,int size,int ink,int fill,int edge,int radius,int height,Runnable go){TextView x=label(title,size,ink,true,true);x.setGravity(Gravity.CENTER);x.setMinHeight(d(height));x.setPadding(d(8),0,d(8),0);x.setBackground(bg(fill,radius,edge));body.addView(x,lp(-1,height));click(x,go);return x;}
     private void layout(){
-        a.base("login");a.page.setBackgroundColor(WHITE);a.page.setPadding(d(20),d(30),d(20),d(20));a.getWindow().setStatusBarColor(WHITE);a.getWindow().setNavigationBarColor(WHITE);
+        a.base("login");airy=Math.max(0,Math.min(3,(a.getResources().getConfiguration().screenHeightDp-660)/55));a.page.setBackgroundColor(WHITE);a.page.setPadding(d(20),d(34+airy*4),d(20),d(24));a.getWindow().setStatusBarColor(WHITE);a.getWindow().setNavigationBarColor(WHITE);
         body=a.vertical();body.setGravity(Gravity.CENTER_HORIZONTAL);int width=Math.min(440,Math.max(260,a.getResources().getDisplayMetrics().widthPixels*160/a.getResources().getDisplayMetrics().densityDpi-40));LinearLayout.LayoutParams bp=lp(width,-2);bp.gravity=Gravity.CENTER_HORIZONTAL;a.page.addView(body,bp);
     }
     private void languagePicker(String mode){
@@ -41,11 +41,11 @@ final class LoginScreen {
         scroll.setOnScrollChangeListener((v,x,y,oldX,oldY)->{if(moved[0]){scroll.removeCallbacks(snap);scroll.postDelayed(snap,240);}});
     }
     private void logo(){ImageView icon=new ImageView(a);icon.setImageResource(R.drawable.owner_neon_icon);icon.setContentDescription("Test Pro+");icon.setBackground(bg(0xff1b1136,24,0));icon.setClipToOutline(true);icon.setScaleType(ImageView.ScaleType.FIT_CENTER);LinearLayout.LayoutParams p=lp(86,86);p.gravity=Gravity.CENTER_HORIZONTAL;body.addView(icon,p);}
-    private EditText edit(String hint,int type,int max){EditText e=new EditText(a);e.setSingleLine(true);e.setTextColor(INK);e.setHintTextColor(GRAY);e.setTextSize(16);e.setHint(hint);e.setContentDescription(hint);e.setInputType(type);e.setFilters(new InputFilter[]{new InputFilter.LengthFilter(max)});e.setPadding(d(14),0,d(13),0);e.setBackground(bg(WHITE,15,LINE));body.addView(e,lp(-1,50));gap(9);return e;}
+    private EditText edit(String hint,int type,int max){EditText e=new EditText(a);e.setSingleLine(true);e.setTextColor(INK);e.setHintTextColor(GRAY);e.setTextSize(16);e.setHint(hint);e.setContentDescription(hint);e.setInputType(type);e.setFilters(new InputFilter[]{new InputFilter.LengthFilter(max)});e.setPadding(d(14),0,d(13),0);e.setBackground(bg(WHITE,15,LINE));body.addView(e,lp(-1,52));gap(11+airy);return e;}
     private EditText password(String hint){
-        LinearLayout row=new LinearLayout(a);row.setGravity(Gravity.CENTER_VERTICAL);row.setBackground(bg(WHITE,15,LINE));body.addView(row,lp(-1,50));
+        LinearLayout row=new LinearLayout(a);row.setGravity(Gravity.CENTER_VERTICAL);row.setBackground(bg(WHITE,15,LINE));body.addView(row,lp(-1,52));
         EditText e=new EditText(a);e.setSingleLine(true);e.setTextColor(INK);e.setHintTextColor(GRAY);e.setTextSize(16);e.setHint(hint);e.setContentDescription(hint);e.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);e.setTransformationMethod(PasswordTransformationMethod.getInstance());e.setFilters(new InputFilter[]{new InputFilter.LengthFilter(100)});e.setPadding(d(14),0,0,0);e.setBackgroundColor(Color.TRANSPARENT);row.addView(e,new LinearLayout.LayoutParams(0,-1,1));
-        TextView toggle=label("◉",19,GRAY,true,true);toggle.setGravity(Gravity.CENTER);toggle.setContentDescription(q("Şifreyi göster","Show password"));row.addView(toggle,lp(48,-1));click(toggle,()->{boolean hidden=e.getTransformationMethod() instanceof PasswordTransformationMethod;e.setTransformationMethod(hidden?HideReturnsTransformationMethod.getInstance():PasswordTransformationMethod.getInstance());e.setSelection(e.length());toggle.setContentDescription(hidden?q("Şifreyi gizle","Hide password"):q("Şifreyi göster","Show password"));});gap(9);return e;
+        TextView toggle=label("◉",19,GRAY,true,true);toggle.setGravity(Gravity.CENTER);toggle.setContentDescription(q("Şifreyi göster","Show password"));row.addView(toggle,lp(48,-1));click(toggle,()->{boolean hidden=e.getTransformationMethod() instanceof PasswordTransformationMethod;e.setTransformationMethod(hidden?HideReturnsTransformationMethod.getInstance():PasswordTransformationMethod.getInstance());e.setSelection(e.length());toggle.setContentDescription(hidden?q("Şifreyi gizle","Hide password"):q("Şifreyi göster","Show password"));});gap(11+airy);return e;
     }
     private void message(String title,String content){if(!a.isFinishing()&&!a.isDestroyed())new AlertDialog.Builder(a).setTitle(title).setMessage(content).setPositiveButton(q("Tamam","OK"),null).show();}
     private void err(String code){
@@ -77,16 +77,16 @@ final class LoginScreen {
     }
     void show(String mode){
         if(busy)return;boolean recovering="reset".equals(mode),register="signup".equals(mode);
-        layout();logo();gap(14);
-        text(recovering?q("Şifreni yenile","Reset your password"):register?q("Hesabını oluştur","Create your account"):q("Yeniden hoş geldin","Welcome back"),29,INK,true,true,6);
-        text(recovering?q("E-postana şifre yenileme bağlantısı gönder.","Send a password reset link to your email."):register?q("Test ekibin seni bekliyor.","Your QA team is waiting."):q("Test ekibin seni bekliyor.","Your QA team is waiting."),15,GRAY,false,true,7);
-        if(!cloud.configured())text(q("Hesap sağlayıcısı yapılandırılıyor","Account provider configuration pending"),12,PURPLE,true,true,10);else gap(5);
+        layout();logo();gap(18+airy*2);
+        text(recovering?q("Şifreni yenile","Reset your password"):register?q("Hesabını oluştur","Create your account"):q("Yeniden hoş geldin","Welcome back"),29,INK,true,true,8);
+        text(recovering?q("E-postana şifre yenileme bağlantısı gönder.","Send a password reset link to your email."):register?q("Test ekibin seni bekliyor.","Your QA team is waiting."):q("Test ekibin seni bekliyor.","Your QA team is waiting."),15,GRAY,false,true,11);
+        if(!cloud.configured())text(q("Hesap sağlayıcısı yapılandırılıyor","Account provider configuration pending"),12,PURPLE,true,true,10);else gap(8+airy*2);
         if(!recovering){
             LinearLayout tabs=new LinearLayout(a);tabs.setPadding(d(5),d(5),d(5),d(5));tabs.setBackground(bg(LAV,28,0));body.addView(tabs,lp(-1,50));
             for(int n=0;n<2;n++){boolean signup=n==0,selected=signup==register;TextView tab=label(signup?q("Kayıt ol","Register"):q("Giriş yap","Sign in"),15,selected?PURPLE:GRAY,true,true);tab.setGravity(Gravity.CENTER);tab.setBackground(bg(selected?WHITE:LAV,23,selected?PURPLE:0));tabs.addView(tab,new LinearLayout.LayoutParams(0,-1,1));click(tab,()->show(signup?"signup":"signin"));}
-            gap(11);LinearLayout g=new LinearLayout(a);g.setGravity(Gravity.CENTER);g.setBackground(bg(WHITE,27,0xff5c5d78));body.addView(g,lp(-1,48));ImageView mark=new ImageView(a);mark.setImageResource(R.drawable.google_mark);mark.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);g.addView(mark,lp(23,23));TextView googleText=label(q("Google ile devam et","Continue with Google"),16,INK,true,true);googleText.setPadding(d(14),0,0,0);g.addView(googleText,lp(-2,-2));g.setContentDescription(q("Google ile devam et","Continue with Google"));click(g,this::google);
-            if(!cloud.googleConfigured())text(q("Google yapılandırması gerekli","Google setup required"),11,GRAY,false,true,2);gap(7);
-            LinearLayout sep=new LinearLayout(a);sep.setGravity(Gravity.CENTER_VERTICAL);View left=new View(a);left.setBackgroundColor(LINE);sep.addView(left,new LinearLayout.LayoutParams(0,d(1),1));TextView or=label(q("veya","or"),13,GRAY,false,true);or.setPadding(d(13),0,d(13),0);sep.addView(or,lp(-2,26));View right=new View(a);right.setBackgroundColor(LINE);sep.addView(right,new LinearLayout.LayoutParams(0,d(1),1));body.addView(sep,lp(-1,28));gap(5);
+            gap(16+airy*2);LinearLayout g=new LinearLayout(a);g.setGravity(Gravity.CENTER);g.setBackground(bg(WHITE,27,0xff5c5d78));body.addView(g,lp(-1,48));ImageView mark=new ImageView(a);mark.setImageResource(R.drawable.google_mark);mark.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);g.addView(mark,lp(23,23));TextView googleText=label(q("Google ile devam et","Continue with Google"),16,INK,true,true);googleText.setPadding(d(14),0,0,0);g.addView(googleText,lp(-2,-2));g.setContentDescription(q("Google ile devam et","Continue with Google"));click(g,this::google);
+            if(!cloud.googleConfigured())text(q("Google yapılandırması gerekli","Google setup required"),11,GRAY,false,true,2);gap(10);
+            LinearLayout sep=new LinearLayout(a);sep.setGravity(Gravity.CENTER_VERTICAL);View left=new View(a);left.setBackgroundColor(LINE);sep.addView(left,new LinearLayout.LayoutParams(0,d(1),1));TextView or=label(q("veya","or"),13,GRAY,false,true);or.setPadding(d(13),0,d(13),0);sep.addView(or,lp(-2,26));View right=new View(a);right.setBackgroundColor(LINE);sep.addView(right,new LinearLayout.LayoutParams(0,d(1),1));body.addView(sep,lp(-1,28));gap(8+airy);
         }
         EditText email=edit(q("E-posta","Email"),InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS,254);
         EditText pass=recovering?null:password(q("Şifre","Password"));EditText confirm=register?password(q("Şifreyi doğrula","Confirm password")):null;
@@ -104,9 +104,9 @@ final class LoginScreen {
                 else cloud.signIn(emailValue,password,result(this::complete));
             });
         });
-        gap(10);if(!register)control(recovering?q("Girişe dön","Back to sign in"):q("Şifremi unuttum","Forgot password"),14,PURPLE,WHITE,0,10,42,()->show(recovering?"signin":"reset"));
-        gap(5);languagePicker(mode);gap(4);control(q("Yerel kayıtlarımla devam et","Continue with local records"),12,GRAY,WHITE,0,8,36,()->{if(!a.store.admitted())a.admission();else a.openStartGuest();});
-        gap(8);control(q("Gizlilik ve koşullar","Privacy and terms"),12,GRAY,WHITE,0,8,40,()->message(q("Gizlilik ve koşullar","Privacy and terms"),q("Hesap yalnızca Firebase Authentication ile doğrulanır. Şifreyi uygulama kendi veritabanında saklamaz. QA kayıtların cihazda kalır; Google Play katılımı/onayı veya otomatik paylaşım oluşturulmaz.\n\n","Account authentication uses Firebase Authentication. The app does not store passwords in its own database. QA records stay on device; Google Play participation/approval or automatic sharing is not created.\n\n")+a.hub.privacy()));
+        gap(15+airy);if(!register)control(recovering?q("Girişe dön","Back to sign in"):q("Şifremi unuttum","Forgot password"),14,PURPLE,WHITE,0,10,42,()->show(recovering?"signin":"reset"));
+        gap(14+airy*2);languagePicker(mode);gap(9);control(q("Yerel kayıtlarımla devam et","Continue with local records"),12,GRAY,WHITE,0,8,36,()->{if(!a.store.admitted())a.admission();else a.openStartGuest();});
+        gap(10);control(q("Gizlilik ve koşullar","Privacy and terms"),12,GRAY,WHITE,0,8,40,()->message(q("Gizlilik ve koşullar","Privacy and terms"),q("Hesap yalnızca Firebase Authentication ile doğrulanır. Şifreyi uygulama kendi veritabanında saklamaz. QA kayıtların cihazda kalır; Google Play katılımı/onayı veya otomatik paylaşım oluşturulmaz.\n\n","Account authentication uses Firebase Authentication. The app does not store passwords in its own database. QA records stay on device; Google Play participation/approval or automatic sharing is not created.\n\n")+a.hub.privacy()));
     }
     void openFromProfile(){show("signin");}
     void verifyCached(){if(cloud.hasCachedUser())cloud.refresh(result(a::settings));else show("signin");}
