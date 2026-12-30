@@ -117,8 +117,8 @@ final class LoginScreen {
             });
         });
         gap(15+airy);if(!register)control(recovering?q("Girişe dön","Back to sign in"):q("Şifremi unuttum","Forgot password"),14,PURPLE,WHITE,0,10,42,()->show(recovering?"signin":"reset"));
-        gap(14+airy*2);languagePicker(mode);gap(9);control(q("Yerel kayıtlarımla devam et","Continue with local records"),12,GRAY,WHITE,0,8,36,()->{if(!a.store.admitted())a.admission();else a.openStartGuest();});
-        gap(10);control(q("Gizlilik ve koşullar","Privacy and terms"),12,GRAY,WHITE,0,8,40,()->message(q("Gizlilik ve koşullar","Privacy and terms"),q("Hesap yalnızca Firebase Authentication ile doğrulanır. Şifreyi uygulama kendi veritabanında saklamaz. QA kayıtların cihazda kalır; Google Play katılımı/onayı veya otomatik paylaşım oluşturulmaz.\n\n","Account authentication uses Firebase Authentication. The app does not store passwords in its own database. QA records stay on device; Google Play participation/approval or automatic sharing is not created.\n\n")+a.hub.privacy()));
+        gap(24+airy*3);languagePicker(mode);
+        gap(18);control(q("Gizlilik ve koşullar","Privacy and terms"),12,GRAY,WHITE,0,8,40,()->message(q("Gizlilik ve koşullar","Privacy and terms"),q("Hesap yalnızca Firebase Authentication ile doğrulanır. Şifreyi uygulama kendi veritabanında saklamaz. QA kayıtların cihazda kalır; Google Play katılımı/onayı veya otomatik paylaşım oluşturulmaz.\n\n","Account authentication uses Firebase Authentication. The app does not store passwords in its own database. QA records stay on device; Google Play participation/approval or automatic sharing is not created.\n\n")+a.hub.privacy()));
     }
     void openFromProfile(){show("signin");}
     void verifyCached(){if(cloud.hasCachedUser())cloud.refresh(result(a::settings));else show("signin");}
