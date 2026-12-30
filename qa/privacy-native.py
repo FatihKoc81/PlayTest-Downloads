@@ -68,7 +68,18 @@ sh('cmd','connectivity','airplane-mode','enable');sh('svc','wifi','disable');sh(
 sh('input','keyevent','KEYCODE_WAKEUP');sh('wm','dismiss-keyguard');sh('input','keyevent','82')
 screen_size(400)
 adb('install',os.environ['COMPLIANCE_APK']);adb('install','qa/privacy-fixture.apk')
-print(sh('cmd','role','add-role-holder','--user','0','android.app.role.BROWSER','com.fixture.policy'),flush=True)
+# Disposable CI emulator only: avoid flaky role-holder service; remove competing URI handlers.
+url='https://github.com/FatihKoc81/PlayTest-Downloads/blob/65ba7ae19f1d66e3f79f154ebe851af32b6337ee/privacy/test-pro-plus-1.3.5.md'
+opts=['-a','android.intent.action.VIEW','-c','android.intent.category.BROWSABLE','-d',url]
+candidates=sh('cmd','package','query-activities','--brief',*opts)
+print('URI candidate handlers:',candidates,flush=True)
+for pkg in set(re.findall(r'([a-zA-Z0-9_.]+)/[.a-zA-Z0-9_$]+',candidates)):
+ if pkg!='com.fixture.policy' and pkg!='android' and pkg!='com.android.systemui':
+  try:print(sh('pm','disable-user','--user','0',pkg),flush=True)
+  except Exception as e: print('Non-fixture handler already unavailable:',pkg,flush=True)
+resolved=sh('cmd','package','resolve-activity','--brief',*opts)
+print('Resolved privacy URI:',resolved,flush=True)
+assert 'com.fixture.policy' in resolved,resolved
 start();tap('18 yaşındayım veya daha büyüğüm · Başla');time.sleep(4)
 home();tap('Profil',False);tap('Gizlilik');locate('Gizlilik',False)
 root=dump()
