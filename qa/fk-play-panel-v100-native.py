@@ -24,13 +24,23 @@ def expect(v,scroll=True):locate(v,scroll)
 def shot(n): (D/(n+'.png')).write_bytes(adb('exec-out','screencap','-p'))
 def start():shell('am','force-stop',P);shell('am','start','-W','-n',A);time.sleep(1.2)
 def auth():
- # Explicit security credential on disposable emulator only.
- time.sleep(1.4)
- for _ in range(3):
-  if visible('ÇEVRİMDIŞI · SON İÇE AKTARILAN KAYIT') or visible('TEST VERİSİ · GERÇEK KULLANICI SAYISI DEĞİL'):return
+ # Real Android credential entry on disposable emulator. Stable focus and direct PIN key events.
+ for attempt in range(4):
+  time.sleep(3)
+  root=dump()
+  texts=[n.get('text') or n.get('content-desc') for n in root.iter('node') if n.get('text') or n.get('content-desc')]
+  print('auth stage',attempt,texts[:10],flush=True)
+  if any(t in ('ÇEVRİMDIŞI · SON İÇE AKTARILAN KAYIT','TEST VERİSİ · GERÇEK KULLANICI SAYISI DEĞİL') for t in texts):return
+  if 'KİLİTLİ · ÖZEL SAHİP VERİSİ' in texts:tap('Kilidi aç');continue
   for label in ['Use PIN','Enter PIN','Use device credential']:
-   if visible(label):tap(label,False);break
-  shell('input','text','1234');shell('input','keyevent','66');time.sleep(1.5)
+   if label in texts:tap(label,False);break
+  shell('input','keyevent','KEYCODE_WAKEUP')
+  shell('input','keyevent','8','9','10','11','66');time.sleep(3)
+  if attempt==2:
+   focused=shell('dumpsys','window');print('focus', '\n'.join(x for x in focused.splitlines() if 'mCurrentFocus' in x or 'mFocusedApp' in x),flush=True)
+ if visible('ÇEVRİMDIŞI · SON İÇE AKTARILAN KAYIT') or visible('TEST VERİSİ · GERÇEK KULLANICI SAYISI DEĞİL'):return
+ print(shell('dumpsys','activity','activities')[-5000:],flush=True)
+ raise AssertionError('Actual device credential did not unlock dashboard')
 def visible(v):return any(v in (n.get('text'),n.get('content-desc')) for n in dump().iter('node'))
 def pick(filename):
  tap('İçe aktar');tap('JSON DOSYASI SEÇ',False);time.sleep(1.5)
@@ -41,7 +51,7 @@ def pick(filename):
    tap('Downloads');time.sleep(.8)
  tap(filename);time.sleep(1.2)
 shell('cmd','connectivity','airplane-mode','enable');shell('svc','wifi','disable');shell('svc','data','disable');shell('input','keyevent','KEYCODE_WAKEUP');shell('wm','dismiss-keyguard');shell('input','keyevent','82');shell('am','force-stop','com.google.android.apps.nexuslauncher');shell('wm','size','1080x2400');shell('wm','density','420')
-shell('locksettings','set-pin','1234')
+print(shell('locksettings','set-pin','1234'),flush=True);time.sleep(3);shell('input','keyevent','KEYCODE_WAKEUP');shell('wm','dismiss-keyguard')
 adb('install','downloads/FK-Play-Panel-Test-1.0.0.apk');start();auth();expect('ÇEVRİMDIŞI · SON İÇE AKTARILAN KAYIT');expect('Son veri: —');shot('02-empty-dashboard')
 # Only synthetic fixture data, clearly marked, never owner counts.
 now=datetime.datetime.now(datetime.timezone.utc);ts=now.isoformat();day=now.date().isoformat()
