@@ -1,0 +1,63 @@
+name: Verify and publish stable Test Pro+ version 1.2.1
+on:
+  push:
+    branches: [candidate/test-pro-plus-v121-stable-label]
+    paths: ['downloads/Test-Pro-Plus-Test-1.2.1.apk','qa/test-pro-plus-v121-label.py','.github/workflows/test-pro-plus-v121-label.yml']
+permissions:
+  contents: write
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: android-actions/setup-android@v3
+        with: {packages: 'platform-tools platforms;android-36 build-tools;36.0.0'}
+      - name: Verify exact prior APK and new matching package certificate and unchanged DEX
+        run: |
+          set -euo pipefail
+          BT="$ANDROID_HOME/build-tools/36.0.0"
+          curl -fsSL --retry 2 https://github.com/FatihKoc81/PlayTest-Downloads/releases/download/test-pro-plus-v112/Test-Pro-Plus-Test-1.1.2.apk -o old.apk
+          echo 'c91ec24ecb29a3e2555a63c3b51b861b5d74726ec01536f23b97be846fb0d0c0  old.apk' | sha256sum -c
+          echo 'e9137c4b906bef978d59ba4e8e10873cbf63425fa3085f2f90455018f21a6a73  downloads/Test-Pro-Plus-Test-1.2.1.apk' | sha256sum -c
+          test "$(stat -c%s downloads/Test-Pro-Plus-Test-1.2.1.apk)" = 283212
+          for a in old.apk downloads/Test-Pro-Plus-Test-1.2.1.apk; do
+            "$BT/apksigner" verify --verbose --print-certs "$a" | tee cert.log
+            grep -F '893a564557d72f0f186110e4ce4cd19503c4f31ae48377680563d64b9ce64c10' cert.log
+            test "$(unzip -p "$a" classes.dex | sha256sum | cut -d' ' -f1)" = 165745d1a4366a554cf1142bb96f881b059210406fb7beedc58a3441cfce000b
+          done
+          "$BT/aapt2" dump badging downloads/Test-Pro-Plus-Test-1.2.1.apk | tee manifest.log
+          grep -F "package: name='com.fatihkoc.testersqajournal.testbuild' versionCode='14' versionName='1.2.1-test'" manifest.log
+          ! grep -E 'QUERY_ALL_PACKAGES|READ_MEDIA|READ_EXTERNAL_STORAGE|PACKAGE_USAGE_STATS|BIND_ACCESSIBILITY' manifest.log
+      - name: Enable KVM
+        run: |
+          sudo mkdir -p /etc/udev/rules.d
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        env:
+          CATALOG_APK: downloads/Test-Pro-Plus-Test-1.2.1.apk
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_4
+          disable-animations: true
+          script: python3 qa/test-pro-plus-v121-label.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: stable-version-121-native-evidence
+          path: owner-native/
+      - name: Publish separately identified stable 1.2.1 after native PASS
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          APK=downloads/Test-Pro-Plus-Test-1.2.1.apk
+          TAG=test-pro-plus-v121
+          gh release create "$TAG" "$APK" --target "$GITHUB_SHA" --prerelease --title 'Test Pro+ 1.2.1 – Stable Test Line' --notes 'Requested version number 1.2.1 for the stable Test line (same package/certificate, code 14). Exact 1.1.2 code and features: eight prominent applications and FK Game testing group. Upgrades stable 1.1.2; separate 1.2.0 teamtest is not replaced and its records are not migrated. No Play change or update-manifest modification.'
+          curl -fLsS --retry 3 "https://github.com/FatihKoc81/PlayTest-Downloads/releases/download/$TAG/Test-Pro-Plus-Test-1.2.1.apk" -o remote.apk
+          test "$(stat -c%s remote.apk)" = 283212
+          echo 'e9137c4b906bef978d59ba4e8e10873cbf63425fa3085f2f90455018f21a6a73  remote.apk' | sha256sum -c
