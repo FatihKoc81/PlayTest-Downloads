@@ -1,7 +1,7 @@
 name: Build Test Pro Plus 1.4.4 unsigned auth and consented metrics candidate
 on:
   push:
-    branches: [candidate/testpro-144-dialog-card-test]
+    branches: [candidate/testpro-144-final-ui-test]
 permissions:
   contents: read
 jobs:
@@ -24,7 +24,7 @@ jobs:
         run: |
           set -euo pipefail
           cat source-part-* > source.zip
-          echo '05085431383052d0b26a6f2b5def33928d6fd648deeb2604d0952a7acf7cc808  source.zip' | sha256sum -c -
+          echo '16ca4f6e15ac1dbdee1316099f3a692aa6ce8fd4a30ea7678c3d0b82ace15d14  source.zip' | sha256sum -c -
           mkdir code; unzip -q source.zip -d code
           ! find code -iname '*google-services*' -o -iname '*presence-test.json' -o -iname '*.p12' -o -iname '*.jks' | grep .
           cd code
@@ -41,6 +41,6 @@ jobs:
           sha256sum "$apk"
       - uses: actions/upload-artifact@v4
         with:
-          name: test-pro-plus-144-dialog-card-unsigned
+          name: test-pro-plus-144-final-ui-unsigned
           path: code/app/build/outputs/apk/release/app-release-unsigned.apk
           retention-days: 7
