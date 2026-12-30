@@ -51,11 +51,11 @@ def open_fixture(mode):
  raise AssertionError('Actual granted file URI review unavailable')
 APPS=['ARENA','DERBİ','F-SPEED','RESET NIGHT','World of Empires','APEX','F TV','Test Pro+']
 def bounds(node):return tuple(map(int,re.findall(r'\d+',node.get('bounds',''))))
-def overview_first_view(expected=None,old=False):
+def overview_first_view(expected=None,mode="play"):
  root=dump();nodes=list(root.iter('node'))
  scroll=next(n for n in nodes if n.get('class')=='android.widget.ScrollView');sx,sy,ex,ey=bounds(scroll)
  previous=sy;headers=[]
- for title in (('Uygulama','Anlık','Bugün','Toplam') if old else ('Uygulama','QA anlık','QA bugün','QA toplam')):
+ for title in (('Uygulama','QA anlık','QA bugün','QA toplam') if mode=='qa' else ('Uygulama','Play 2 dk','Play bugün','Play 7g')):
   n=next(n for n in nodes if n.get('text')==title);x1,y1,x2,y2=bounds(n);assert sx<=x1<x2<=ex and sy<=y1<y2<=ey,(title,bounds(n));headers.append((x1,x2))
  assert all(headers[i][1]<=headers[i+1][0] for i in range(3)),headers
  for name in APPS:
@@ -120,14 +120,16 @@ shell('cmd','connectivity','airplane-mode','enable');shell('svc','wifi','disable
 shell('input','keyevent','KEYCODE_WAKEUP');shell('wm','dismiss-keyguard');shell('input','keyevent','82');shell('am','force-stop','com.google.android.apps.nexuslauncher')
 shell('wm','size','1080x2400');shell('wm','density','480')
 print(shell('locksettings','set-pin','1234'),flush=True);time.sleep(3);shell('input','keyevent','KEYCODE_WAKEUP');shell('wm','dismiss-keyguard')
-adb('install','fixture-v113.apk');adb('install','downloads/FK-Play-Panel-Test-1.1.4.apk');start();auth();open_fixture('owner');expect('Özel raporu kaydet?');tap('KAYDET');expect('ÇEVRİMDIŞI · SON YEREL KAYIT',False);overview_first_view({'ARENA':['—','—','7']},old=True);before=package_info()
-adb('install','-r','downloads/FK-Play-Panel-Test-1.1.5.apk');assert package_info()==before,'Upgrade changed UID/install time'
-start();auth();expect('FIREBASE BAĞLI DEĞİL · PLAY KAYDI AYRI',False);expect('3/8 Play kaydı',False);overview_first_view({name:['—','—','—'] for name in APPS});expect('Testçi 2',False);capture('01-v115-owner-overview-visible',True)
-tap('ARENA ayrıntı',False);expect('Firebase QA · izinli kurulumlar');expect_under('Toplam ilk kez edinen kullanıcı','7');nav('Özet')
-nav('Ayarlar');tap('Google ile bağlan');expect('Özel Google sahibi girişi',False);assert secure_window(),'Owner email dialog must be protected'
-# No real account or Google sign-in in synthetic CI. Exercise invalid input and cancel safely.
+adb('install','fixture-v113.apk')
+adb('install','downloads/FK-Play-Panel-Test-1.1.5.apk');start();auth();open_fixture('owner');expect('Özel raporu kaydet?');tap('KAYDET');expect('FIREBASE BAĞLI DEĞİL · PLAY KAYDI AYRI',False);overview_first_view({name:['—','—','—'] for name in APPS},mode="qa");before=package_info()
+adb('install','-r','downloads/FK-Play-Panel-Test-1.1.6.apk');assert package_info()==before,'Upgrade changed UID/install time'
+start();auth();expect('FIREBASE BAĞLI DEĞİL · PLAY KAYDI AYRI',False);expect('3/8 Play kaydı',False);overview_first_view({name:['—','—','—'] for name in APPS},mode="play");expect('Testçi 2',False);capture('01-v116-play-overview-offline',True)
+tap('QA test ölçümü',False);overview_first_view({name:['—','—','—'] for name in APPS},mode="qa");capture('02-v116-qa-separate',True)
+tap('ARENA ayrıntı',False);expect('Play · gerçek izinli kurulum ölçümü');expect('Firebase QA · izinli kurulumlar');expect_under('Toplam ilk kez edinen kullanıcı','7');nav('Özet')
+tap('Play ölçümü',False);tap('Play sahibi Google ile bağlan');expect('Özel Play sahibi girişi',False);assert secure_window(),'Private Play owner dialog must be protected'
+tap('Google ile devam et',False);expect('Özel Play sahibi girişi',False);tap('VAZGEÇ',False)
+nav('Ayarlar');expect('Play canlı ölçüm bağlantısı');expect('QA Firebase bağlantısı');tap('Google ile bağlan');expect('Özel Google sahibi girişi',False);assert secure_window(),'QA owner dialog must stay protected'
 tap('Google ile devam et',False);expect('Özel Google sahibi girişi',False);tap('VAZGEÇ',False)
-expect('FK Firebase canlı bağlantı');expect('Firebase sahibi ile Google girişi gerekli');shot('02-pending-owner-auth')
-nav('Ayarlar');tap('Kilitle');expect('KİLİTLİ · ÖZEL SAHİP VERİSİ',False);overview_first_view({name:['—','—','—'] for name in APPS});capture('03-locked-capture-protected',False)
-tap('Kilidi aç',False);auth();overview_first_view({name:['—','—','—'] for name in APPS});capture('04-owner-reunlock-visible',True)
-print('PASS exact v114-to-v115 signed upgrade, retained synthetic owner report; QA separate, 8 rows visible, Google owner sign-in dialog protected, invalid input rejected, no account impersonation, lock preserved')
+nav('Ayarlar');tap('Kilitle');expect('KİLİTLİ · ÖZEL SAHİP VERİSİ',False);overview_first_view({name:['—','—','—'] for name in APPS},mode="play");capture('03-locked-capture-protected',False)
+tap('Kilidi aç',False);auth();overview_first_view({name:['—','—','—'] for name in APPS},mode="play");capture('04-owner-reunlock-visible',True)
+print('PASS exact v115-to-v116 upgrade: private report retained, separate Play/QA rows, no fake data, owner dialogs secure, invalid input rejected, lock preserved; real Google/Integrity not impersonated')
