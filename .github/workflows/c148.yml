@@ -1,0 +1,54 @@
+name: Build Test Pro Plus 1.4.8 unsigned auth and consented metrics candidate
+on:
+  push:
+    branches: [candidate/testpro-148-home-start-test]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - name: Verify isolated source and compile unsigned exact candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat source-part-* > source.zip
+          echo '116de34c8d7f6343aea6d4afcc1314d1b84bc6e81f846876e05061d464569fc5  source.zip' | sha256sum -c -
+          mkdir code; unzip -q source.zip -d code
+          (cd code && patch --batch -p1 < ../home147.patch)
+          echo 'd04cf686cf13a2794a5f1ed0086763fc9d79f73146b6efe730159faca2a04023  code/src/DarkWorkspace.java' | sha256sum -c -
+          echo '62c01117ff2f89b2bcbd368c13c0a3caa93bd88ed45caa1cf060787ade3de6e9  code/app/build.gradle' | sha256sum -c -
+          ! find code -iname '*google-services*' -o -iname '*presence-test.json' -o -iname '*.p12' -o -iname '*.jks' | grep .
+          (cd code && patch --batch -p1 < ../home148.patch)
+          echo 'ef0baed3874799180fdd070e36c9e8335ed817552fd7f26b0bc69e400afd110d  code/src/MainActivity.java' | sha256sum -c -
+          echo '2ebe730a96c60bf286134e7b4cb376f6d28aace95a00ff7ea82c8cd63195cef5  code/src/GuidedQa.java' | sha256sum -c -
+          echo 'd04cf686cf13a2794a5f1ed0086763fc9d79f73146b6efe730159faca2a04023  code/src/DarkWorkspace.java' | sha256sum -c -
+          echo 'b4345185f325127f49d5de0f5b89d891d7e45be8d2f9b907faa4817d232db619  code/app/build.gradle' | sha256sum -c -
+          cd code
+          export ANDROID_HOME=/usr/local/lib/android/sdk
+          export ANDROID_SDK_ROOT="$ANDROID_HOME"
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          test -f "$ANDROID_HOME/platforms/android-36/android.jar" || "$sdk" 'platforms;android-36'
+          test -x "$ANDROID_HOME/build-tools/36.0.0/aapt" || "$sdk" 'build-tools;36.0.0'
+          gradle --no-daemon assembleRelease
+          apk=app/build/outputs/apk/release/app-release-unsigned.apk
+          test -f "$apk"
+          ! unzip -l "$apk" | grep -E '(testpro-google-services|fk-presence-test).json'
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" | head -4
+          sha256sum "$apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: test-pro-plus-148-home-start-unsigned
+          path: code/app/build/outputs/apk/release/app-release-unsigned.apk
+          retention-days: 7

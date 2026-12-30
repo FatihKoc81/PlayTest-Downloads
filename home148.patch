@@ -1,0 +1,115 @@
+--- a/src/MainActivity.java
++++ b/src/MainActivity.java
+@@ -18,11 +18,19 @@
+  static final int BG=0xfff4f5fb,PANEL=0xffffffff,FG=0xff161c38,SUB=0xff5b6581,ACC=0xff5344cf,BLUE=0xff2769b4,WARN=0xffa44c22;
+  static final int EXPORT=41;
+  CloudLogin cloud;LoginScreen login;Journal store;JSONObject j;LinearLayout page,headerHost;int detailApp=-1;boolean historyTests=false,sortCatalog=false;String screen="home"; TeamHub hub;boolean tr=true;int defectFilter=0;int activeApp=-1;
++ // Return routing is deliberately process-local, never reconstructed from a saved QA record.
++ String guidedReturnSlot="",guidedPermissionSlot="";
++ private boolean resumedOnce=false,stoppedSinceResume=false,launcherHomeRequested=false,legacyTargetReturn=false,qaPhotoReturn=false;
++ void clearGuidedReturn(){guidedReturnSlot="";guidedPermissionSlot="";}
++ boolean explicitQaReturn(){return !guidedReturnSlot.isEmpty()||!guidedPermissionSlot.isEmpty()||legacyTargetReturn||qaPhotoReturn||
++   (hub!=null&&(hub.grantPending||hub.afterPlay!=null||(!hub.currentSlot.isEmpty()&&hub.currentSlot.equals(hub.run.prefs.getString("slot","")))));}
++ private boolean normalLauncher(Intent i){return i!=null&&Intent.ACTION_MAIN.equals(i.getAction())&&i.hasCategory(Intent.CATEGORY_LAUNCHER);}
++
+  @Override public void onCreate(Bundle b){setTheme(android.R.style.Theme_Material_Light_NoActionBar);super.onCreate(b);com.fk.presence.FkPresenceAndroid.install(this,"testpro");hub=new TeamHub(this);cloud=new CloudLogin(this);login=new LoginScreen(this,cloud);store=new Journal(this);tr="tr".equals(store.language());AppLanguage.select(this,store.language());try{j=store.load();}catch(Exception error){base("error");heading("Test Pro+",l("Cannot save"),l("Local record could not be read."));button(page,l("Exit"),false,this::finish);return;}if(!store.languageChosen())store.setLanguage("tr");openStart();if(cloud.hasCachedUser())cloud.refresh(new CloudLogin.Done(){public void ok(){if("settings".equals(screen))settings();}public void error(String code){}});}
+  String l(String s){return LocaleText.t(s,tr);}
+  String displayTitle(){String value=j.optString("title","My QA journal");return !j.optBoolean("titleCustom")&&"My QA journal".equals(value)?l(value):value;}
+  void openStart(){if(store.admitted()){openStartGuest();}else login.show("signin");}
+- void openStartGuest(){if(!store.admitted()){admission();return;}if(session().active()!=null)sessionPage();else home();hub.external(getIntent());}
++ void openStartGuest(){if(!store.admitted()){admission();return;}home();hub.external(getIntent());}
+  void applyLanguage(String lang){store.setLanguage(lang);tr="tr".equals(lang);AppLanguage.select(this,lang);}
+  void selectLanguage(String lang){applyLanguage(lang);openStart();}
+  void chooseLanguage(boolean later){base("language");heading("Test Pro+",q("Dil seçin","Select language"),"");LinearLayout c=card();for(int i=0;i<AppLanguage.CODES.length;i++){final int n=i;button(c,AppLanguage.NAMES[i],AppLanguage.chosen.equals(AppLanguage.CODES[i]),()->selectLanguage(AppLanguage.CODES[n]));}if(later)button(c,l("Return"),false,this::openStart);}
+@@ -164,7 +172,7 @@
+  QaSession session(){return new QaSession(this);}
+  private void startOrResumeSession(){if(session().active()!=null)sessionPage();else newSession(activeApp<0?0:activeApp);}
+  private void newSession(int app){if(session().active()!=null){sessionPage();return;}qaTop(q("Hızlı QA oturumu","Quick QA session"),q("Gerçek uygulamayı seç ve test senaryonu kaydet.","Select the real app and record a QA scenario."));LinearLayout c=card();Spinner sel=qaApp(c);sel.setSelection(app);EditText scenario=input(c,q("Test senaryosu ve adımlar","Scenario and steps"),300,3),expected=input(c,q("Beklenen sonuç","Expected result"),300,2);text(c,q("Uygulamayı açmak veya yüklemek Nova vermez. Sonucu kendin gözlemle.","Opening or installing an app earns no Nova. Observe the result yourself."),13,SUB,false);button(c,q("Oturumu hazırla","Prepare session"),true,()->{try{session().start(selectedQaApp(sel),scenario.getText().toString(),expected.getText().toString());sessionPage();}catch(Exception e){qaError(e);}});}
+- private void launchQaApp(JSONObject s){String p=s.optString("app");if(!java.util.Arrays.asList(AppDirectory.PACKAGES).contains(p)){qaError(new Exception());return;}try{Intent i=getPackageManager().getLaunchIntentForPackage(p);if(i!=null){i.setPackage(p);startActivity(i);}else{new AlertDialog.Builder(this).setTitle(q("Uygulama yüklü değil","App not installed")).setMessage(q("İstersen resmî Play sayfasını aç. Yükleme veya katılım karşılığında puan verilmez. QA oturumun korunur.","You may open the official Play page. No points for installation or enrollment. Your QA session is preserved.")).setNegativeButton(q("Vazgeç","Cancel"),null).setPositiveButton(q("Play sayfası","Play page"),(d,z)->{try{int n=java.util.Arrays.asList(AppDirectory.PACKAGES).indexOf(p);openTestingPage(n);}catch(Exception e){qaError(e);}}).show();}}catch(Exception e){qaError(e);}}
++ private void launchQaApp(JSONObject s){String p=s.optString("app");if(!java.util.Arrays.asList(AppDirectory.PACKAGES).contains(p)){qaError(new Exception());return;}try{Intent i=getPackageManager().getLaunchIntentForPackage(p);if(i!=null){i.setPackage(p);legacyTargetReturn=true;try{startActivity(i);}catch(Exception failed){legacyTargetReturn=false;throw failed;}}else{new AlertDialog.Builder(this).setTitle(q("Uygulama yüklü değil","App not installed")).setMessage(q("İstersen resmî Play sayfasını aç. Yükleme veya katılım karşılığında puan verilmez. QA oturumun korunur.","You may open the official Play page. No points for installation or enrollment. Your QA session is preserved.")).setNegativeButton(q("Vazgeç","Cancel"),null).setPositiveButton(q("Play sayfası","Play page"),(d,z)->{try{int n=java.util.Arrays.asList(AppDirectory.PACKAGES).indexOf(p);openTestingPage(n);}catch(Exception e){qaError(e);}}).show();}}catch(Exception e){qaError(e);}}
+  void sessionPage(){JSONObject s=session().active();if(s==null){qaHome();return;}if(s.optBoolean("guided")){new GuidedQa(this).show();return;}base("qasession");button(page,q("‹ QA Paketleri","‹ QA packs"),false,this::qaHome);heading("Test Pro+",q("Aktif QA oturumu","Active QA session"),q("Gerçek uygulama açılır; geri dönünce aynı oturum korunur.","The real app opens; this same session is preserved when you return."));LinearLayout c=card();int i=java.util.Arrays.asList(AppDirectory.PACKAGES).indexOf(s.optString("app"));text(c,i>=0?AppDirectory.NAMES[i]:s.optString("app"),18,FG,true);qaRecord(c,s);button(c,q("Testi başlat","Start test"),true,()->launchQaApp(s));text(c,q("Otomatik kullanım takibi veya zamanlayıcı Nova ödülü yok.","No automatic usage tracking or timer Nova rewards."),12,SUB,false);LinearLayout feedback=card();EditText actual=input(feedback,q("Gözlenen gerçek sonuç","Actual observed result"),600,4);actual.setText(s.optString("actual"));actual.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence a,int b,int c,int d){}public void onTextChanged(CharSequence a,int b,int c,int d){try{session().draft(a.toString());}catch(Exception e){}}public void afterTextChanged(android.text.Editable e){}});
+   File photo=session().photo(s);if(photo!=null){android.graphics.BitmapFactory.Options opts=new android.graphics.BitmapFactory.Options();opts.inJustDecodeBounds=true;android.graphics.BitmapFactory.decodeFile(photo.getAbsolutePath(),opts);opts.inJustDecodeBounds=false;opts.inSampleSize=Math.max(1,Math.max(opts.outWidth,opts.outHeight)/600);ImageView image=new ImageView(this);image.setImageBitmap(android.graphics.BitmapFactory.decodeFile(photo.getAbsolutePath(),opts));image.setContentDescription(q("Seçtiğin yerel görsel kanıt","Locally selected image evidence"));image.setAdjustViewBounds(true);image.setMaxHeight(dp(200));feedback.addView(image);button(feedback,q("Görseli kaldır","Remove image"),false,()->{try{session().remove();sessionPage();}catch(Exception e){qaError(e);}});}
+   button(feedback,q("İsteğe bağlı görsel seç","Choose optional image"),false,()->new AlertDialog.Builder(this).setTitle(q("Görseli yalnızca cihazda sakla?","Keep image only on device?")).setMessage(q("Yalnızca kendin seçtiğin, hassas bilgi içermeyen görseli yerel QA kaydında saklarız. Otomatik ekran görüntüsü veya yükleme yok.","Only the non-sensitive image you choose is kept in local QA records. No automatic screenshot or upload.")).setNegativeButton(q("Vazgeç","Cancel"),null).setPositiveButton(q("Görsel seç","Choose image"),(d,n)->{chooseSessionImage();}).show());
+@@ -184,10 +192,26 @@
+  @Override protected void onDestroy(){if(updateBusy!=null){updateBusy.dismiss();updateBusy=null;}super.onDestroy();}
+  void reportPreview(){base("report");top(l("Report preview"),l("Review your local report before exporting."));LinearLayout c=card();button(c,l("Export local report"),true,this::export);TextView body=text(c,Journal.report(j,tr),14,FG,false);body.setTextIsSelectable(true);}
+  void export(){Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("text/plain");i.putExtra(Intent.EXTRA_TITLE,"Test-Pro-Plus-QA-Journal.txt");startActivityForResult(i,EXPORT);}
+- @Override protected void onActivityResult(int r,int result,Intent data){super.onActivityResult(r,result,data);if(r==PHOTO&&result==RESULT_OK&&data!=null&&data.getData()!=null){try{session().attach(data.getData());sessionPage();}catch(Exception e){qaError(e);}return;}if(hub!=null&&hub.result(r,result,data))return;if(r==EXPORT&&result==RESULT_OK&&data!=null&&data.getData()!=null){try(OutputStream out=getContentResolver().openOutputStream(data.getData())){if(out==null)throw new java.io.IOException("Cannot open file");out.write(Journal.report(j,tr).getBytes(StandardCharsets.UTF_8));Toast.makeText(this,l("Report exported"),Toast.LENGTH_SHORT).show();}catch(Exception e){fail(e);}}}
+- @Override protected void onNewIntent(Intent i){super.onNewIntent(i);setIntent(i);if(store.admitted())hub.external(i);}
++ @Override protected void onActivityResult(int r,int result,Intent data){super.onActivityResult(r,result,data);if(r==PHOTO)qaPhotoReturn=true;if(r==PHOTO&&result==RESULT_OK&&data!=null&&data.getData()!=null){try{session().attach(data.getData());sessionPage();}catch(Exception e){qaError(e);}return;}if(hub!=null&&hub.result(r,result,data))return;if(r==EXPORT&&result==RESULT_OK&&data!=null&&data.getData()!=null){try(OutputStream out=getContentResolver().openOutputStream(data.getData())){if(out==null)throw new java.io.IOException("Cannot open file");out.write(Journal.report(j,tr).getBytes(StandardCharsets.UTF_8));Toast.makeText(this,l("Report exported"),Toast.LENGTH_SHORT).show();}catch(Exception e){fail(e);}}}
++ @Override protected void onNewIntent(Intent i){super.onNewIntent(i);setIntent(i);if(store!=null&&store.admitted()){
++  if(normalLauncher(i)&&!explicitQaReturn()){launcherHomeRequested=true;home();}
++  hub.external(i);
++ }}
+  @Override protected void onPause(){com.fk.presence.FkPresenceAndroid.foreground(false);super.onPause();}
+- @Override protected void onResume(){super.onResume();com.fk.presence.FkPresenceAndroid.foreground(true);if(hub!=null&&store.admitted()){if(!new GuidedQa(this).resume())hub.resume();}}
++ @Override protected void onStop(){stoppedSinceResume=true;super.onStop();}
++ @Override protected void onResume(){
++  super.onResume();com.fk.presence.FkPresenceAndroid.foreground(true);
++  boolean first=!resumedOnce,background=stoppedSinceResume,launcher=launcherHomeRequested,explicitOther=legacyTargetReturn||qaPhotoReturn;
++  resumedOnce=true;stoppedSinceResume=false;launcherHomeRequested=false;legacyTargetReturn=false;qaPhotoReturn=false;
++  if(hub==null||store==null||!store.admitted())return;
++  // A pending timing interval may be settled exactly once on a cold launch, but never chooses the startup screen.
++  boolean actualGuidedReturn=new GuidedQa(this).resume(!first&&!launcher);
++  if(first||launcher){new TestRun(this).finish();return;}
++  if(background&&!actualGuidedReturn&&!explicitOther&&("guidedqa".equals(screen)||"guidedcomplete".equals(screen)||"qasession".equals(screen))){
++   home();return;
++  }
++  if(!actualGuidedReturn)hub.resume();
++ }
+  @Override public void onBackPressed(){if("login".equals(screen)){if(store.admitted())openStartGuest();else finish();return;}if("hub".equals(screen)&&hub.back!=null){hub.back.run();return;}if("language".equals(screen)){if(store.languageChosen())openStart();else super.onBackPressed();}else if("home".equals(screen)||"admission".equals(screen)||"error".equals(screen))super.onBackPressed();else if("packdetail".equals(screen))new DarkWorkspace(hub).packs(true);else if("packs".equals(screen))home();else if("qasession".equals(screen))qaHome();else if("guidedqa".equals(screen)||"guidedcomplete".equals(screen))new GuidedQa(this).returnToList();else if("qa".equals(screen))home();else if("appdetail".equals(screen))apps();else if("detail".equals(screen)||"newdefect".equals(screen))defectList();else if("record".equals(screen))observations();else home();}
+ }
+ 
+--- a/src/GuidedQa.java
++++ b/src/GuidedQa.java
+@@ -30,12 +30,24 @@
+     new AlertDialog.Builder(a).setTitle(q("Devam eden oturum","Session already in progress")).setMessage(q("Önceki kaydın duruyor. Kaydı kaybetmeden devam edebilirsin.","Your earlier record is still saved. Resume it without losing data.")).setPositiveButton(q("Oturuma dön","Resume session"),(d,w)->a.sessionPage()).setNegativeButton(q("Vazgeç","Cancel"),null).show();return;}
+   session.startGuided(AppDirectory.PACKAGES[index]);show();
+  }catch(Exception e){a.qaError(e);}}
+- boolean resume(){JSONObject s=session.active();if(s==null||!s.optBoolean("guided"))return false;String pending=run.prefs.getString("slot","");boolean returning=key(s).equals(pending);if(returning)run.finish();if(returning||("guidedqa".equals(a.screen)&&run.prefs.getBoolean("guided.grant",false))){run.prefs.edit().remove("guided.grant").apply();show();return true;}return false;}
+- void returnToList(){if(new PackPlan(a).start()!=null)new DarkWorkspace(a.hub).details(new PackPlan(a).selectedToday());else a.home();}
++ boolean resume(boolean allowNavigation){
++  JSONObject s=session.active();String pending=run.prefs.getString("slot","");
++  String intentionalTarget=a.guidedReturnSlot,intentionalGrant=a.guidedPermissionSlot;
++  a.clearGuidedReturn();
++  // Legacy persisted grant state is not a navigation request.
++  if(run.prefs.contains("guided.grant"))run.prefs.edit().remove("guided.grant").apply();
++  if(s==null||!s.optBoolean("guided")){if(pending.startsWith("guided."))run.clear();return false;}
++  String slot=key(s);
++  if(slot.equals(pending))run.finish();else if(pending.startsWith("guided."))run.clear();
++  boolean explicit=slot.equals(intentionalTarget)||slot.equals(intentionalGrant);
++  if(allowNavigation&&explicit&&"guidedqa".equals(a.screen)){show();return true;}
++  return false;
++ }
++ void returnToList(){a.clearGuidedReturn();if(new PackPlan(a).start()!=null)new DarkWorkspace(a.hub).details(new PackPlan(a).selectedToday());else a.home();}
+  private void begin(JSONObject s){String p=QaPacks.validApp(s.optString("app"));
+   if(a.getPackageName().equals(p)||a.getPackageManager().getLaunchIntentForPackage(p)==null){offerMissing(s);return;}
+-  if(!run.allowed()){new AlertDialog.Builder(a).setTitle(q("30 saniyelik ölçüm","30-second check")).setMessage(q("Android’in kullanım erişimi, uygulama geçişlerini okumaya izin verir. Yalnızca başlattığın test sırasında hedef uygulamanın ön planda kaldığı süreyi hesaplarız. Kullanım geçmişini kaydetmeyiz veya göndermeyiz. Ayarlarda Test Pro+ için erişimi açıp geri dön.","Usage access lets Android share app transitions. Test Pro+ calculates time in your target app only during a test you start. It never stores or sends your usage history. Allow Test Pro+ in Settings, then return.")).setPositiveButton(q("Ayarlara git","Open settings"),(d,w)->{run.prefs.edit().putBoolean("guided.grant",true).commit();run.grant();}).setNegativeButton(q("Vazgeç","Cancel"),null).show();return;}
+-  try{run.start(key(s),p);}catch(ActivityNotFoundException e){offerMissing(s);}catch(Exception e){a.qaError(e);}}
++  if(!run.allowed()){new AlertDialog.Builder(a).setTitle(q("30 saniyelik ölçüm","30-second check")).setMessage(q("Android’in kullanım erişimi, uygulama geçişlerini okumaya izin verir. Yalnızca başlattığın test sırasında hedef uygulamanın ön planda kaldığı süreyi hesaplarız. Kullanım geçmişini kaydetmeyiz veya göndermeyiz. Ayarlarda Test Pro+ için erişimi açıp geri dön.","Usage access lets Android share app transitions. Test Pro+ calculates time in your target app only during a test you start. It never stores or sends your usage history. Allow Test Pro+ in Settings, then return.")).setPositiveButton(q("Ayarlara git","Open settings"),(d,w)->{a.guidedPermissionSlot=key(s);try{run.grant();}catch(Exception failed){a.clearGuidedReturn();a.qaError(failed);}}).setNegativeButton(q("Vazgeç","Cancel"),null).show();return;}
++  a.guidedReturnSlot=key(s);try{run.start(key(s),p);}catch(ActivityNotFoundException e){a.clearGuidedReturn();offerMissing(s);}catch(Exception e){a.clearGuidedReturn();a.qaError(e);}}
+  private void step(LinearLayout host,boolean ready){LinearLayout bar=a.pair(host);a.text(bar, (ready?"✓  ":"1  ")+q("Test","Test"),15,MainActivity.ACC,true).setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));a.text(bar,"2  "+q("Geri bildirim","Feedback"),15,ready?MainActivity.ACC:MainActivity.SUB,true).setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));}
+  void show(){JSONObject s=session.active();if(s==null||!s.optBoolean("guided")){returnToList();return;}int i=app(s);int seconds=run.seconds(key(s));boolean ready=seconds>=30;
+   a.base("guidedqa");LinearLayout header=a.pair(a.page);a.badge(header,i,64);LinearLayout title=a.vertical();title.setPadding(a.dp(12),0,0,0);header.addView(title,new LinearLayout.LayoutParams(0,-2,1));a.text(title,name(s),23,MainActivity.FG,true);a.text(title,q("Günlük QA görevi","Daily QA task"),13,MainActivity.SUB,false);a.smallButton(header,q("Kapat","Close"),q("Kapat","Close"),false,this::returnToList).setLayoutParams(new LinearLayout.LayoutParams(a.dp(72),a.dp(48)));
+@@ -44,7 +56,7 @@
+   a.text(progress,q("Yalnızca hedef uygulama ön plandayken geçen gerçek süre sayılır. Geri dönüp kalan süreyi tamamlayabilirsin.","Only real foreground time in the target app counts. Return to complete the remaining time."),13,MainActivity.SUB,false);
+   LinearLayout instructions=a.card();a.text(instructions,q("Ne test edilecek?","What to test?"),17,MainActivity.FG,true);a.text(instructions,s.has("taskDescription")?s.optString("taskDescription"):q("Bir özelliği aç, birkaç gerçek işlem dene ve ne olduğunu gözlemle.","Open a feature, try real actions and observe what happens."),15,MainActivity.SUB,false);
+   if(!ready){a.button(a.page,seconds>0?q("Uygulamayı yeniden aç","Re-open app"):q("Testi başlat","Start testing"),true,()->begin(s));a.text(a.page,q("Süre, kurulum veya mağaza puanlaması tek başına ödül kazandırmaz.","Time, installation or store ratings alone never earn a reward."),13,MainActivity.SUB,false);}
+-  else {a.button(a.page,q("Uygulamayı yeniden aç","Re-open app"),false,()->{try{Intent intent=a.getPackageManager().getLaunchIntentForPackage(s.optString("app"));if(intent!=null)a.startActivity(intent);else offerMissing(s);}catch(Exception e){offerMissing(s);}});feedback(s,i);}
++  else {a.button(a.page,q("Uygulamayı yeniden aç","Re-open app"),false,()->{try{Intent intent=a.getPackageManager().getLaunchIntentForPackage(s.optString("app"));if(intent!=null){a.guidedReturnSlot=key(s);a.startActivity(intent);}else offerMissing(s);}catch(Exception e){a.clearGuidedReturn();offerMissing(s);}});feedback(s,i);}
+   a.button(a.page,q("Oturumu sürdürmeden geri dön","Return, keep session"),false,this::returnToList);
+   a.button(a.page,q("Oturumu sil","Discard session"),false,()->new AlertDialog.Builder(a).setTitle(q("Bu yerel oturum silinsin mi?","Discard this local session?")).setPositiveButton(q("Sil","Discard"),(d,w)->{try{run.forget(key(s));session.discard();returnToList();}catch(Exception e){a.qaError(e);}}).setNegativeButton(q("Vazgeç","Cancel"),null).show());
+  }
+--- a/app/build.gradle
++++ b/app/build.gradle
+@@ -6,8 +6,8 @@
+         applicationId "com.fatihkoc.testersqajournal.testbuild"
+         minSdk 26
+         targetSdk 36
+-        versionCode 30
+-        versionName "1.4.7-test"
++        versionCode 31
++        versionName "1.4.8-test"
+     }
+     sourceSets { main { manifest.srcFile "../AndroidManifest.xml"; java.srcDirs=["../src", "src/main/java"]; res.srcDirs=["../res"] } }
+     buildTypes { release { minifyEnabled false; shrinkResources false } }
