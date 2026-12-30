@@ -1,0 +1,32 @@
+name: Publish verified Test Pro Plus 1.3.7
+on:
+  push:
+    branches: [release/test-pro-plus-v137-exact]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify and publish exact native-tested APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk=Test-Pro-Plus-Test-1.3.7.apk
+          tag=test-pro-plus-v137
+          want=d1581fd3b99567a2dd1b4e8a339f23315e82407bcf143816145aa291ecd435db
+          cat payload/chunk-00 payload/chunk-01 payload/chunk-02 > "$apk"
+          test "$(stat -c %s "$apk")" = 1786942
+          printf '%s  %s\n' "$want" "$apk" | sha256sum -c -
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Existing release; will verify only, never overwrite."
+          else
+            gh release create "$tag" "$apk" --target 449df9c6a865fc6a9747bca76701359fc1fe5ea1 --prerelease --title 'Test Pro+ 1.3.7 Test' --notes 'Android native UI and same-signer upgrade verified. Test APK only. No Google Play change.'
+          fi
+          curl --fail --silent --show-error --location --retry 4 --retry-all-errors --output downloaded.apk "https://github.com/FatihKoc81/PlayTest-Downloads/releases/download/$tag/$apk"
+          test "$(stat -c %s downloaded.apk)" = 1786942
+          printf '%s  downloaded.apk\n' "$want" | sha256sum -c -
+          echo "Public anonymous complete download verified."
