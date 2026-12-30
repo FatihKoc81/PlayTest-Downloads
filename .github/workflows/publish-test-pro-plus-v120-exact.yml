@@ -1,0 +1,29 @@
+name: Publish exact Test Pro+ 1.2.0
+on:
+  push:
+    branches: [candidate/test-pro-plus-v120-exact]
+    paths: ['.github/workflows/publish-test-pro-plus-v120-exact.yml']
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify and publish requested test binary
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          apk='downloads/Test-Pro-Plus-1.2.0.apk'
+          digest='b3ae495dfa3feeb66ed81b6f67fe0060074629fffb61909c7d8bdd1fdd34206f'
+          echo "$digest  $apk" | sha256sum -c
+          test "$(wc -c < "$apk")" -eq 352768
+          ! gh release view test-pro-plus-v120
+          gh release create test-pro-plus-v120 "$apk" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title 'Test Pro+ 1.2.0 Team Test' --notes 'Exact verified signed Android test binary; separate package com.fatihkoc.testersqajournal.teamtest. Installs alongside the earlier APK and does not migrate its records. Manual group/peer QA, device-local timing and user-approved proof, no points for installs or ratings, no public matching server. Optional Android usage access for timing. Not a Google Play release.' --prerelease --latest=false
+          url="https://github.com/$GITHUB_REPOSITORY/releases/download/test-pro-plus-v120/Test-Pro-Plus-1.2.0.apk"
+          curl -fL --retry 3 --retry-delay 2 --max-time 120 "$url" -o /tmp/exact-release.apk
+          test "$(wc -c < /tmp/exact-release.apk)" -eq 352768
+          echo "$digest  /tmp/exact-release.apk" | sha256sum -c
+          gh release view test-pro-plus-v120 --repo "$GITHUB_REPOSITORY" --json isDraft,isPrerelease,assets --jq '{isDraft,isPrerelease,assets:[.assets[]|{name,size,url}]}'
