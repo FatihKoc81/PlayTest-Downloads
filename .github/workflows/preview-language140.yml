@@ -1,0 +1,60 @@
+name: Native visual preview of revised Test Pro Plus login
+on:
+  push:
+    branches: [candidate/testpro-v140-language-preview]
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - name: Compile actual source, config extracted from exact signed 1.3.9 candidate for offline visual test only
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat source-part-* > source.zip
+          echo 'd18a0eb82a50a86d5cedb0503a2c8b5c3858a55a40f9f6dc9101d943e0afb085  source.zip' | sha256sum -c -
+          mkdir code; unzip -q source.zip -d code; cp overlay/*.java code/src/; mkdir -p code/app/src/main/assets/languages; cp langs/*.json code/app/src/main/assets/languages/
+          curl -fsSL --retry 3 https://github.com/FatihKoc81/PlayTest-Downloads/releases/download/test-pro-plus-v138/Test-Pro-Plus-Test-1.3.8.apk -o old.apk
+          echo 'ee527b338e31079dca4536f9828bd02bbd5826fce987bd094852f2a0827ed346  old.apk' | sha256sum -c -
+          cat delta-part-* > v139.zst
+          zstd -d --patch-from=old.apk v139.zst -o exact139.apk
+          echo '3f0bd8cd905bb017921c81bcb74a15b1582c51ba2ddea54db0433ef89a4e3775  exact139.apk' | sha256sum -c -
+          mkdir -p code/app/src/main/assets
+          unzip -p exact139.apk assets/testpro-google-services.json > code/app/src/main/assets/testpro-google-services.json
+          cd code
+          export ANDROID_HOME=/usr/local/lib/android/sdk
+          export ANDROID_SDK_ROOT="$ANDROID_HOME"
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          test -f "$ANDROID_HOME/platforms/android-36/android.jar" || "$sdk" 'platforms;android-36'
+          test -x "$ANDROID_HOME/build-tools/36.0.0/aapt" || "$sdk" 'build-tools;36.0.0'
+          gradle --no-daemon assembleDebug
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          script: python preview.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-language-preview
+          path: preview
+          retention-days: 3
