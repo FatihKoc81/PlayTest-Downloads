@@ -16,7 +16,7 @@ jobs:
       - name: Verify exact local signed APK and absence of Android permissions
         run: |
           set -euo pipefail
-          echo 'b5c8216c32ce64651e5a5f32bebc7bfce32e2073d34a03456bb61b962e7e015c  downloads/FK-Play-Panel-Test-1.0.0.apk' | sha256sum -c
+          echo '363a2b2c9af9330cece3d6d91a42c88fa3790de5b13370d69b753e87bdaa1787  downloads/FK-Play-Panel-Test-1.0.0.apk' | sha256sum -c
           test "$(stat -c%s downloads/FK-Play-Panel-Test-1.0.0.apk)" = 29146
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs downloads/FK-Play-Panel-Test-1.0.0.apk | tee cert.log
           grep -F '12875cdaaee296b201dbadf1455c5948c0efc40dbf36a0e1c5f88434c4961d42' cert.log

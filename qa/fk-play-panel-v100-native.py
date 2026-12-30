@@ -33,7 +33,7 @@ def auth():
   shell('input','text','1234');shell('input','keyevent','66');time.sleep(1.5)
 def visible(v):return any(v in (n.get('text'),n.get('content-desc')) for n in dump().iter('node'))
 def pick(filename):
- tap('İçe aktar');tap('JSON dosyası seç');time.sleep(1.5)
+ tap('İçe aktar');tap('JSON DOSYASI SEÇ',False);time.sleep(1.5)
  if not visible(filename):
   root=dump(); opts=[n for n in root.iter('node') if n.get('content-desc') in ('Show roots','Open navigation drawer','Open from','Show navigation drawer')]
   if opts:
