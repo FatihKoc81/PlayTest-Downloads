@@ -24,6 +24,16 @@ public final class OwnerCountCore {
         }
         return result;
     }
+    /** Retained, opted-in pseudonymous installations only; not lifetime Play acquisitions. */
+    public static Long retained(Map<String,?> lastSeen,long serverMillis) {
+        if(lastSeen==null || lastSeen.isEmpty() || serverMillis<=0) return null;
+        long count=0;
+        for(Object v:lastSeen.values()){
+            if(!timestamp(v,1,serverMillis)) return null;
+            count++;
+        }
+        return count;
+    }
     public static Long today(Map<String,?> lastSeen,long serverMillis) {
         if(lastSeen==null || serverMillis<=0) return null;
         long midnight=Instant.ofEpochMilli(serverMillis).atZone(ZoneId.of("Europe/Istanbul")).toLocalDate().atStartOfDay(ZoneId.of("Europe/Istanbul")).toInstant().toEpochMilli();

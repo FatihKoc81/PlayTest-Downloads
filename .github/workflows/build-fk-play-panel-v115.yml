@@ -1,8 +1,8 @@
-name: Build FK Play Panel 1.1.4 unsigned
+name: Build FK Play Panel 1.1.5 unsigned
 on:
   push:
-    branches: [candidate/fk-play-panel-v114-owner]
-    paths: ['.github/workflows/build-fk-play-panel-v114.yml']
+    branches: [candidate/fk-play-panel-v115-owner]
+    paths: ['.github/workflows/build-fk-play-panel-v115.yml']
 permissions:
   contents: read
 jobs:
@@ -19,7 +19,7 @@ jobs:
         with:
           gradle-version: '8.11.1'
       - name: Build source without private config or signing keys
-        working-directory: panel-v114
+        working-directory: panel-v115
         run: |
           set -euo pipefail
           export ANDROID_HOME=/usr/local/lib/android/sdk
@@ -27,6 +27,9 @@ jobs:
           sdk="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           test -f "$ANDROID_HOME/platforms/android-36/android.jar" || "$sdk" 'platforms;android-36'
           test -x "$ANDROID_HOME/build-tools/36.0.0/aapt" || "$sdk" 'build-tools;36.0.0'
+          mkdir -p /tmp/fk-count-test
+          javac -d /tmp/fk-count-test src/OwnerCountCore.java qa/CountSelfTest.java
+          java -cp /tmp/fk-count-test com.fatihkoc.playpanel.owner.CountSelfTest
           gradle --no-daemon assembleRelease
           apk=app/build/outputs/apk/release/app-release-unsigned.apk
           test -f "$apk"
@@ -35,6 +38,7 @@ jobs:
           sha256sum "$apk"
       - uses: actions/upload-artifact@v4
         with:
-          name: fk-play-panel-v114-unsigned
-          path: panel-v114/app/build/outputs/apk/release/app-release-unsigned.apk
+          name: fk-play-panel-v115-unsigned
+          path: panel-v115/app/build/outputs/apk/release/app-release-unsigned.apk
           retention-days: 7
+

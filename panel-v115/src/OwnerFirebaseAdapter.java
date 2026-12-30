@@ -26,10 +26,10 @@ import javax.net.ssl.HttpsURLConnection;
 /** Source candidate: opt-in owner-only test metrics. Not production dashboard/credentials. */
 public final class OwnerFirebaseAdapter {
     public interface AuthCallback {void result(boolean signedIn,boolean bindingPending,String safeMessage);}
-    public interface ResultCallback {void result(Map<String,Counts> counts,String safeMessage);}
+    public interface ResultCallback {void result(Map<String,Counts> counts,boolean verified,String safeMessage);}
     public static final class Counts {
-       public final Long current,today;public final long sourceTime; public final String label="QA · izinli kurulum";
-       Counts(Long current,Long today,long sourceTime){this.current=current;this.today=today;this.sourceTime=sourceTime;}
+       public final Long current,today,total;public final long sourceTime; public final String label="QA · izinli kurulum";
+       Counts(Long current,Long today,Long total,long sourceTime){this.current=current;this.today=today;this.total=total;this.sourceTime=sourceTime;}
     }
     private final Activity activity;
     private final String ownerEmail;
@@ -45,13 +45,18 @@ public final class OwnerFirebaseAdapter {
     private volatile HttpsURLConnection activeConnection;
 
     public OwnerFirebaseAdapter(Activity activity,OwnerConfig cfg,String approvedOwnerEmail){
-        if(!OwnerConfig.PACKAGE.equals(activity.getPackageName())||cfg==null||approvedOwnerEmail==null||approvedOwnerEmail.isEmpty())throw new IllegalStateException("Özel sahip yapılandırması eksik");
-        this.activity=activity;this.cfg=cfg;this.ownerEmail=approvedOwnerEmail;
+        if(!OwnerConfig.PACKAGE.equals(activity.getPackageName())||cfg==null)throw new IllegalStateException("Özel sahip yapılandırması eksik");
+        this.activity=activity;this.cfg=cfg;
         FirebaseOptions options=new FirebaseOptions.Builder().setApplicationId(OwnerConfig.APP).setProjectId(OwnerConfig.PROJECT).setApiKey(cfg.apiKey).setGcmSenderId(OwnerConfig.NUMBER).setDatabaseUrl(OwnerConfig.DB).build();
         app=FirebaseApp.initializeApp(activity.getApplicationContext(),options,"fkPanelOwner");
         app.setDataCollectionDefaultEnabled(false);
-        auth=FirebaseAuth.getInstance(app); auth.signOut(); cm=CredentialManager.create(activity);
+        auth=FirebaseAuth.getInstance(app); 
+        FirebaseUser saved=auth.getCurrentUser();
+        this.ownerEmail=approvedOwnerEmail!=null?approvedOwnerEmail:(saved!=null&&saved.isEmailVerified()&&!saved.isAnonymous()?saved.getEmail():null);
+        if(approvedOwnerEmail!=null)auth.signOut();
+        cm=CredentialManager.create(activity);
     }
+    public boolean hasSavedSession(){FirebaseUser u=auth.getCurrentUser();return ownerEmail!=null&&u!=null&&u.isEmailVerified()&&!u.isAnonymous()&&ownerEmail.equalsIgnoreCase(u.getEmail());}
     // Integrator must call AFTER successful local biometric/PIN only. Not a remote authentication shortcut.
     public void onLocalUnlock(){unlocked=true;}
     public void onLocalLock(){
@@ -64,7 +69,7 @@ public final class OwnerFirebaseAdapter {
     public void close(){onLocalLock();worker.shutdownNow();app.delete();}
     private boolean session(int serial){return unlocked&&generation==serial&&!activity.isFinishing();}
     public void signIn(AuthCallback cb){
-        if(!unlocked||busy){cb.result(false,false,"Önce yerel kilidi açın");return;}
+        if(!unlocked||busy||ownerEmail==null){cb.result(false,false,"Önce yerel kilidi açın");return;}
         busy=true;final int serial=generation;
         cancel=new CancellationSignal();
         GetGoogleIdOption google=new GetGoogleIdOption.Builder().setServerClientId(cfg.webClient).setFilterByAuthorizedAccounts(false).setAutoSelectEnabled(false).build();
@@ -93,18 +98,18 @@ public final class OwnerFirebaseAdapter {
     }
     public void refreshQA(ResultCallback cb){
         final FirebaseUser user=auth.getCurrentUser();final int serial=generation;
-        if(!unlocked||busy||user==null||!ownerEmail.equalsIgnoreCase(user.getEmail())||!user.isEmailVerified()) {cb.result(Collections.emptyMap(),"Özel sahip bağlantısı yok");return;}
+        if(!unlocked||busy||ownerEmail==null||user==null||!ownerEmail.equalsIgnoreCase(user.getEmail())||!user.isEmailVerified()) {cb.result(Collections.emptyMap(),false,"Özel sahip bağlantısı yok");return;}
         long elapsed=SystemClock.elapsedRealtime();
-        if(elapsed-lastRefresh<60_000){cb.result(Collections.emptyMap(),"Bir dakika sonra yeniden deneyin");return;}
+        if(elapsed-lastRefresh<55_000){cb.result(Collections.emptyMap(),false,"Bir dakika sonra yeniden deneyin");return;}
         busy=true;lastRefresh=elapsed;
         user.getIdToken(true).addOnCompleteListener(activity,t->{
           if(!session(serial))return;
-          if(!t.isSuccessful()||t.getResult()==null||!"google.com".equals(t.getResult().getSignInProvider())||t.getResult().getToken()==null){busy=false;auth.signOut();cb.result(Collections.emptyMap(),"Sahip oturumu doğrulanamadı");return;}
+          if(!t.isSuccessful()||t.getResult()==null||!"google.com".equals(t.getResult().getSignInProvider())||t.getResult().getToken()==null){busy=false;auth.signOut();cb.result(Collections.emptyMap(),false,"Sahip oturumu doğrulanamadı");return;}
           final String token=t.getResult().getToken();
           worker.execute(()->{
             Map<String,Counts> out=new LinkedHashMap<>();
             try{if(!verifyOwnerAccess(token,serial))throw new SecurityException();}
-            catch(Exception blocked){activity.runOnUiThread(()->{if(session(serial)){busy=false;cb.result(Collections.emptyMap(),"Sahip hesabı giriş yaptı; özel Firebase UID yetkisi henüz doğrulanmadı.");}});return;}
+            catch(Exception blocked){activity.runOnUiThread(()->{if(session(serial)){busy=false;cb.result(Collections.emptyMap(),false,"Sahip hesabı giriş yaptı; özel Firebase UID yetkisi henüz doğrulanmadı.");}});return;}
             for(String slug:OwnerCountCore.SLUGS){
                if(generation!=serial)break;
                try{
@@ -112,10 +117,13 @@ public final class OwnerFirebaseAdapter {
                  if(generation!=serial)break;
                  Reply l=read("lastSeen",slug,token,serial);
                  if(Math.abs(p.serverMillis-l.serverMillis)>120000L)continue;
-                 out.put(slug,new Counts(OwnerCountCore.current(p.values,p.serverMillis),OwnerCountCore.today(l.values,l.serverMillis),Math.min(p.serverMillis,l.serverMillis)));
+                 Long total=OwnerCountCore.retained(l.values,l.serverMillis);
+                 if(total==null){out.put(slug,new Counts(null,null,null,Math.min(p.serverMillis,l.serverMillis)));continue;}
+                 Long current=p.values==null?0L:OwnerCountCore.current(p.values,p.serverMillis);
+                 out.put(slug,new Counts(current,OwnerCountCore.today(l.values,l.serverMillis),total,Math.min(p.serverMillis,l.serverMillis)));
                }catch(Exception ignored){/* no credential, URL, pseudonym or exception logs */}
             }
-            activity.runOnUiThread(()->{if(session(serial)){busy=false;cb.result(Collections.unmodifiableMap(out),"Sahip erişimi doğrulandı · QA ölçümleri, gerçek Play kullanıcıları değil");}});
+            activity.runOnUiThread(()->{if(session(serial)){busy=false;cb.result(Collections.unmodifiableMap(out),true,"Sahip erişimi doğrulandı · QA ölçümleri, gerçek Play kullanıcıları değil");}});
           });
         });
     }

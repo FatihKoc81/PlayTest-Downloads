@@ -1,0 +1,17 @@
+package com.fatihkoc.playpanel.owner;
+import java.util.*;
+public final class CountSelfTest {
+    static void check(boolean x){if(!x)throw new AssertionError();}
+    public static void main(String[] args){
+       long now=java.time.Instant.parse("2026-12-30T15:00:00Z").toEpochMilli();
+       check(OwnerCountCore.retained(null,now)==null);
+       check(OwnerCountCore.retained(Collections.emptyMap(),now)==null);
+       Map<String,Long> l=Map.of("a",now-1000,"b",now-86400000);
+       check(OwnerCountCore.retained(l,now)==2L);
+       check(OwnerCountCore.today(l,now)==1L);
+       check(OwnerCountCore.current(Map.of("a",Map.of("x",now-1200,"y",now-1000),"b",Map.of("x",now-120001)),now)==1L);
+       check(OwnerCountCore.current(Collections.emptyMap(),now)==0L);
+       check(OwnerCountCore.retained(Map.of("a",now+1),now)==null);
+       System.out.println("QA count logic passed: no data null, distinct connections deduped, TSİ today, retained totals");
+    }
+}
