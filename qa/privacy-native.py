@@ -80,8 +80,19 @@ for pkg in set(re.findall(r'([a-zA-Z0-9_.]+)/[.a-zA-Z0-9_$]+',candidates)):
 resolved=sh('cmd','package','resolve-activity','--brief',*opts)
 print('Resolved privacy URI:',resolved,flush=True)
 assert 'com.fixture.policy' in resolved,resolved
-start();tap('18 yaşındayım veya daha büyüğüm · Başla');time.sleep(4)
-home();tap('Profil',False);tap('Gizlilik');locate('Gizlilik',False)
+# Pixel Launcher is unrelated to the test; avoid its occasional pre-launch ANR.
+sh('am','force-stop','com.google.android.apps.nexuslauncher')
+for attempt in range(4):
+ start()
+ root=dump()
+ if any("isn't responding" in text(n) for n in root.iter('node')):
+  if any(matches(n,'Close app') for n in root.iter('node')):tap('Close app',False)
+  elif any(matches(n,'Wait') for n in root.iter('node')):tap('Wait',False)
+  sh('am','force-stop','com.google.android.apps.nexuslauncher');time.sleep(2);continue
+ if any(matches(n,'18 yaşındayım veya daha büyüğüm · Başla') for n in root.iter('node')):break
+ time.sleep(2)
+tap('18 yaşındayım veya daha büyüğüm · Başla');time.sleep(5)
+locate('Uygulamalarım');tap('Profil',False);tap('Gizlilik');locate('Gizlilik',False)
 root=dump()
 body=' '.join(text(n) for n in root.iter('node'))
 assert 'Davet ve ekip listesi imzalıdır' in body and 'şifreli değildir' in body and 'otomatik gönderilmez' in body,body
