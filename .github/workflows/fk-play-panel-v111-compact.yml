@@ -1,4 +1,4 @@
-name: Verify FK Play Panel 1.1.1 compact eight application rows
+name: Verify FK Play Panel 1.1.1 compact cold 432dp viewport
 on:
   push:
     branches: [candidate/fk-play-panel-v111-compact]
@@ -52,7 +52,7 @@ jobs:
           script: |
             adb push qa/fk-panel-v110/live-panel-checks.jar /data/local/tmp/fk-panel-checks.jar
             adb shell dalvikvm -cp /data/local/tmp/fk-panel-checks.jar com.fatihkoc.playpanel.LivePanelChecks
-            python3 qa/fk-panel-v111/compact-native.py
+            python3 qa/fk-panel-v111/compact-432.py
       - name: Publish synthetic-only native screenshots
         run: |
           set -euo pipefail
