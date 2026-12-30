@@ -1,0 +1,57 @@
+name: Verify FK Play Panel actual file URI, credential and persistence
+on:
+  push:
+    branches: [candidate/fk-play-panel-v100-file]
+    paths: ['downloads/FK-Play-Panel-Test-1.0.0.apk','qa/fk-play-panel-v100-native.py','qa/fk-panel-fixture/**','.github/workflows/fk-play-panel-file-native.yml']
+permissions:
+  contents: write
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: android-actions/setup-android@v3
+        with: {packages: 'platform-tools platforms;android-36 build-tools;36.0.0'}
+      - name: Verify exact signed APK, no permissions, build disposable synthetic URI provider
+        run: |
+          set -euo pipefail
+          echo '6367878a0444239760790805f244ea80d143524cfc7967583e8ff2de91ff4721  downloads/FK-Play-Panel-Test-1.0.0.apk' | sha256sum -c
+          test "$(stat -c%s downloads/FK-Play-Panel-Test-1.0.0.apk)" = 29146
+          BT="$ANDROID_HOME/build-tools/36.0.0"
+          "$BT/apksigner" verify --verbose --print-certs downloads/FK-Play-Panel-Test-1.0.0.apk | tee cert.log
+          grep -F '12875cdaaee296b201dbadf1455c5948c0efc40dbf36a0e1c5f88434c4961d42' cert.log
+          "$BT/aapt2" dump badging downloads/FK-Play-Panel-Test-1.0.0.apk | tee manifest.log
+          ! grep '^uses-permission:' manifest.log
+          mkdir -p fixture-classes fixture-dex
+          javac -source 17 -target 17 -classpath "$ANDROID_HOME/platforms/android-36/android.jar" -d fixture-classes qa/fk-panel-fixture/Fixture.java
+          "$BT/d8" --min-api 26 --lib "$ANDROID_HOME/platforms/android-36/android.jar" --output fixture-dex $(find fixture-classes -name '*.class')
+          "$BT/aapt2" link --manifest qa/fk-panel-fixture/fixture-manifest.xml -I "$ANDROID_HOME/platforms/android-36/android.jar" -o fixture-res.apk
+          cp fixture-res.apk fixture-unsigned.apk
+          (cd fixture-dex && zip -q ../fixture-unsigned.apk classes.dex)
+          "$BT/zipalign" -p -f 4 fixture-unsigned.apk fixture-aligned.apk
+          keytool -genkeypair -alias fixture -keyalg RSA -keysize 2048 -validity 7 -dname 'CN=Disposable Synthetic Fixture' -keystore fixture.jks -storepass fixture-only -keypass fixture-only -storetype PKCS12 >/dev/null 2>&1
+          "$BT/apksigner" sign --ks fixture.jks --ks-pass pass:fixture-only --out fixture.apk fixture-aligned.apk
+      - name: Enable emulator KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: google_apis
+          arch: x86_64
+          profile: pixel_4
+          disable-animations: true
+          script: python3 qa/fk-play-panel-v100-native.py
+      - name: Publish only fixture or empty screen evidence
+        run: |
+          set -euo pipefail
+          mkdir -p evidence/fk-play-panel-v100-file
+          cp panel-native/*.png evidence/fk-play-panel-v100-file/
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add evidence/fk-play-panel-v100-file
+          git commit -m 'Verified signed owner dashboard with real granted synthetic JSON file'
+          git push origin HEAD:"$GITHUB_REF_NAME"
