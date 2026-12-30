@@ -19,6 +19,6 @@ apk=glob.glob('code/app/build/outputs/apk/debug/*.apk')[0]
 sh('cmd','connectivity','airplane-mode','enable');sh('svc','wifi','disable');sh('svc','data','disable');sh('input','keyevent','KEYCODE_WAKEUP');sh('wm','dismiss-keyguard');sh('input','keyevent','82');adb('install',apk)
 for density in (480,400):
  sh('wm','size','1080x2400');sh('wm','density',str(density));sh('pm','clear',P);sh('am','start','-W','-n',A);time.sleep(2)
- view('Yeniden hoş geldin');view('Deutsch');view('Türkçe');view('English');shot('default-signin-'+str(density));tap('Kayıt ol');view('Hesabını oluştur');shot('register-'+str(density))
- tap('Deutsch');view('Erstelle dein Konto');view('Mit Google fortfahren');shot('register-german-'+str(density));sh('am','force-stop',P);sh('am','start','-W','-n',A);time.sleep(2);view('Willkommen zurück')
+ view('Hesabını oluştur');view('Giriş yap');shot('default-signin-'+str(density));view('Deutsch');view('Türkçe');view('English');tap('Kayıt ol');view('Hesabını oluştur');shot('register-'+str(density))
+ tap('Deutsch');view('Erstelle dein Konto');view('Mit Google fortfahren');shot('register-german-'+str(density));sh('am','force-stop',P);sh('am','start','-W','-n',A);time.sleep(2);view('Erstelle dein Konto')
 print('PASS real language selector preview TR DE and persisted German choice, offline only')
