@@ -1,0 +1,29 @@
+name: Publish verified FK Play Panel 1.1.0
+on:
+  push:
+    branches: [candidate/fk-play-panel-v110-final]
+    paths: ['.github/workflows/publish-fk-play-panel-v110.yml']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publish exact verified test binary and verify complete public download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          apk='downloads/FK-Play-Panel-Test-1.1.0.apk'
+          digest='f116232b3ba2574e38d3594503bbf37dd3593f745a8a856e811783f4d36b26f7'
+          echo "$digest  $apk" | sha256sum -c
+          test "$(wc -c < "$apk")" -eq 41458
+          ! gh release view fk-play-panel-v110
+          gh release create fk-play-panel-v110 "$apk" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title 'FK Play Panel 1.1.0 Test' --notes 'Exact original Test signer update. New native 360/432dp interface: no top connection card, configuration at bottom of Settings. Private encrypted records and device PIN remain. Authenticated HTTPS connector, actual unavailable/no false success; no live upstream authorization or cloud deployment included. Existing local snapshots retained. Synthetic-only verification; no actual owner stats bundled. Not Google Play.' --prerelease --latest=false
+          url="https://github.com/$GITHUB_REPOSITORY/releases/download/fk-play-panel-v110/FK-Play-Panel-Test-1.1.0.apk"
+          curl -fL --retry 3 --retry-delay 2 --max-time 120 "$url" -o /tmp/exact-release.apk
+          test "$(wc -c < /tmp/exact-release.apk)" -eq 41458
+          echo "$digest  /tmp/exact-release.apk" | sha256sum -c
+          gh release view fk-play-panel-v110 --repo "$GITHUB_REPOSITORY" --json isDraft,isPrerelease,assets --jq '{isDraft,isPrerelease,assets:[.assets[]|{name,size,url}]}'
