@@ -1,0 +1,43 @@
+name: Publish verified Test Pro Plus 1.4.7 test APK
+on:
+  push:
+    branches: [release/test-pro-plus-v147]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify immutable exact signed candidate native regression passed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/FatihKoc81/PlayTest-Downloads/actions/runs/52851676485 | jq -e '.head_sha == "c2669a58bba90b2342d13c3271f4ba9210063563" and .conclusion == "success"' >/dev/null
+      - name: Reconstruct and verify exact native-tested signed APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 2 'https://github.com/FatihKoc81/PlayTest-Downloads/releases/download/test-pro-plus-v146/Test-Pro-Plus-Test-1.4.6.apk' -o base.apk
+          echo '942d67fb97c7ab0252de216a0411a08ac899448aa17a426e8e00123546e2a1b9  base.apk' | sha256sum -c -
+          cat delta-part-* > delta.zst
+          echo 'e528eb82d5233a2b61d0de0e895c2c426bcaeddae1813b931c9b018f5a9ac5bc  delta.zst' | sha256sum -c -
+          zstd -q -d --patch-from=base.apk delta.zst -o Test-Pro-Plus-Test-1.4.7.apk
+          echo '46612160dfb18b4ffb25f96f3e8a3455cfebd44234f45cf2c41d062c1a35d761  Test-Pro-Plus-Test-1.4.7.apk' | sha256sum -c -
+          test "$(stat -c %s Test-Pro-Plus-Test-1.4.7.apk)" = 5619512
+          b=/usr/local/lib/android/sdk/build-tools/36.0.0
+          test -x "$b/apksigner" || /usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager 'build-tools;36.0.0'
+          "$b/apksigner" verify --print-certs Test-Pro-Plus-Test-1.4.7.apk | grep -q 'Signer #1 certificate SHA-256 digest: 893a564557d72f0f186110e4ce4cd19503c4f31ae48377680563d64b9ce64c10'
+          "$b/aapt" dump badging Test-Pro-Plus-Test-1.4.7.apk | head -1 | grep -q "package: name='com.fatihkoc.testersqajournal.testbuild' versionCode='30'"
+      - name: Publish immutable unique Test release only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if gh release view test-pro-plus-v147 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then echo 'Release already exists; refusing overwrite'; exit 1; fi
+          gh release create test-pro-plus-v147 Test-Pro-Plus-Test-1.4.7.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title 'Test Pro+ 1.4.7 (Test)' --notes 'Native-tested same-signature Test build. Five complete larger initial application cards at 360/432dp, measured comparison with 1.4.6; larger icons, labels and touch targets, narrower gaps; accessibility fallback scrolls. Existing Nova ledger, guided QA, login, consent and group eligibility unchanged. Separate Test version, not Google Play.' --latest=false
