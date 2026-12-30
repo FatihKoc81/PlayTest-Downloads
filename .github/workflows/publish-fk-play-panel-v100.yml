@@ -1,0 +1,21 @@
+name: Publish exact verified FK Play Panel Test 1.0.0
+on:
+  push:
+    branches: [candidate/fk-play-panel-v100-file]
+    paths: ['.github/workflows/publish-fk-play-panel-v100.yml']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          echo '6367878a0444239760790805f244ea80d143524cfc7967583e8ff2de91ff4721  downloads/FK-Play-Panel-Test-1.0.0.apk' | sha256sum -c
+          test "$(wc -c < downloads/FK-Play-Panel-Test-1.0.0.apk)" -eq 29146
+          ! gh release view fk-play-panel-v100
+          gh release create fk-play-panel-v100 downloads/FK-Play-Panel-Test-1.0.0.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title 'FK Play Panel Test 1.0.0' --notes 'Standalone owner-only offline dashboard. Device credential gate, authenticated real Android JSON file import, encrypted local data; no private owner metrics, credentials or network permission embedded. Live metrics unavailable until separately authorized service integration. Test only, not Google Play.' --prerelease --latest=false
+          gh release view fk-play-panel-v100 --json assets --jq '.assets[] | {name,size,url}'
+        env:
+          GH_TOKEN: ${{ github.token }}
