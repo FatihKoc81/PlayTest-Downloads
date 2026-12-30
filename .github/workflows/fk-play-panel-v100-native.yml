@@ -45,3 +45,14 @@ jobs:
           git add evidence/fk-play-panel-v100
           git commit -m 'Verified native FK Play Panel fixture-only UI evidence'
           git push origin HEAD:"$GITHUB_REF_NAME"
+      - name: Preserve synthetic picker diagnostic on failure
+        if: failure()
+        run: |
+          if test -f panel-native/debug-picker.png; then
+            mkdir -p evidence/fk-play-panel-picker-debug
+            cp panel-native/debug-picker.png evidence/fk-play-panel-picker-debug/
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git add evidence/fk-play-panel-picker-debug
+            git commit -m 'Synthetic DocumentsUI diagnostic only' && git push origin HEAD:"$GITHUB_REF_NAME"
+          fi

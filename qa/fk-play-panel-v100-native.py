@@ -54,10 +54,17 @@ def pick(filename):
   for node in root.iter('node'):
    if node.get('text')==filename:
     print('file row',node.attrib,flush=True)
-    target=node
-    while target in parents and target.get('clickable')!='true':target=parents[target]
-    print('file clickable row',target.attrib,flush=True)
-    x,y,z,w=map(int,re.findall(r'\d+',target.get('bounds')));shell('input','tap',str((x+z)//2),str((y+w)//2));time.sleep(1.5)
+    target=node; chain=[]
+    while target in parents and target.get('bounds'):
+     chain.append(target);target=parents[target]
+    print('file row ancestors',[(n.get('resource-id'),n.get('class'),n.get('clickable'),n.get('bounds')) for n in chain],flush=True)
+    row=next((n for n in chain if n.get('clickable')=='true' and n.get('bounds')),None)
+    if row is None:
+     row=next((n for n in chain if len(re.findall(r'\d+',n.get('bounds','')))==4 and int(re.findall(r'\d+',n.get('bounds'))[2])-int(re.findall(r'\d+',n.get('bounds'))[0])>500 and int(re.findall(r'\d+',n.get('bounds'))[3])-int(re.findall(r'\d+',n.get('bounds'))[1])<400),node)
+    x,y,z,w=map(int,re.findall(r'\d+',row.get('bounds')));xx=x+(z-x)*3//4;yy=(y+w)//2
+    print('tap document row',xx,yy,flush=True);shot('debug-picker')
+    shell('input','tap',str(xx),str(yy));time.sleep(2)
+    if attempt==1:shell('input','keyevent','66');time.sleep(.6)
     break
   current=dump(); labels=[n.get('text') or n.get('content-desc') for n in current.iter('node') if n.get('text') or n.get('content-desc')]
   print('after file selection',labels[:18],flush=True)
