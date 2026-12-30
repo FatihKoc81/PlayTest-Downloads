@@ -1,7 +1,7 @@
-name: Exact native Test Pro Plus 1.4.2 guided test regression
+name: Exact native Test Pro Plus 1.4.3 native Nova and guided regression
 on:
   push:
-    branches: [ci/testpro-142-guided-native]
+    branches: [ci/testpro-143-nova-native]
 permissions:
   contents: read
 jobs:
@@ -20,21 +20,21 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          curl -fsSL --retry 2 'https://github.com/FatihKoc81/PlayTest-Downloads/releases/download/test-pro-plus-v141/Test-Pro-Plus-Test-1.4.1.apk' -o old.apk
+          curl -fsSL --retry 2 'https://github.com/FatihKoc81/PlayTest-Downloads/releases/download/test-pro-plus-v142/Test-Pro-Plus-Test-1.4.2.apk' -o old.apk
           curl -fsSL --retry 2 'https://github.com/FatihKoc81/PlayTest-Downloads/releases/download/test-pro-plus-v139/Test-Pro-Plus-Test-1.3.9.apk' -o old139.apk
-          echo '57e27715fd6367b7faab5f73fe5ab2e013d41a1e63050a7ce2ce99883de971e1  old.apk' | sha256sum -c -
+          echo 'fad719b20e0b2d082e6f121c0da5147d12fbd5049da7e576f0d3b4ac327821e5  old.apk' | sha256sum -c -
           echo '3f0bd8cd905bb017921c81bcb74a15b1582c51ba2ddea54db0433ef89a4e3775  old139.apk' | sha256sum -c -
           cat delta-part-* > delta.zst
-          echo '30abf743e1b615c3a9d985ee24546af853d8d56fa472a772f9c745b25e18a629  delta.zst' | sha256sum -c -
+          echo 'b76c2ab6ee894533152e2900d8ea374b99394de2a28e87e141c715170cf491cf  delta.zst' | sha256sum -c -
           zstd -q -d --patch-from=old.apk delta.zst -o new.apk
-          echo 'fad719b20e0b2d082e6f121c0da5147d12fbd5049da7e576f0d3b4ac327821e5  new.apk' | sha256sum -c -
+          echo '5a1720fb8a96b62069e9fa70aa6187837728c616a0f9a2b8b19dc47275318e7d  new.apk' | sha256sum -c -
           export ANDROID_HOME=/usr/local/lib/android/sdk
           sdk="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           test -f "$ANDROID_HOME/platforms/android-36/android.jar" || "$sdk" 'platforms;android-36'
           test -x "$ANDROID_HOME/build-tools/36.0.0/aapt2" || "$sdk" 'build-tools;36.0.0'
           b="$ANDROID_HOME/build-tools/36.0.0"
           for a in old139.apk old.apk new.apk; do "$b/apksigner" verify --print-certs "$a" | grep -q 'Signer #1 certificate SHA-256 digest: 893a564557d72f0f186110e4ce4cd19503c4f31ae48377680563d64b9ce64c10'; done
-          "$b/aapt" dump badging new.apk | head -1 | grep -q "package: name='com.fatihkoc.testersqajournal.testbuild' versionCode='25'"
+          "$b/aapt" dump badging new.apk | head -1 | grep -q "package: name='com.fatihkoc.testersqajournal.testbuild' versionCode='26'"
           mkdir fixture-src fixture-classes fixture-dex
           cat > fixture-src/AndroidManifest.xml <<'EOF'
           <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.fatihkoc.arena.mobile" android:versionCode="1" android:versionName="fixture"><uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/><application android:label="QA target fixture" android:theme="@android:style/Theme.Material.Light.NoActionBar"><activity android:name=".Fixture" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity></application></manifest>
@@ -69,11 +69,11 @@ jobs:
           profile: pixel_4
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: python3 -u native142.py
+          script: python3 -u native143.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: native142-guided-screens
-          path: native142/
+          name: native143-nova-screens
+          path: native143/
           if-no-files-found: ignore
           retention-days: 7
