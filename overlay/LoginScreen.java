@@ -31,14 +31,26 @@ final class LoginScreen {
     }
     private void languagePicker(String mode){
         int width=Math.min(440,Math.max(260,a.getResources().getDisplayMetrics().widthPixels*160/a.getResources().getDisplayMetrics().densityDpi-40));
-        final int cell=Math.max(84,(width-4)/3),margin=(width-cell)/2;
-        HorizontalScrollView scroll=new HorizontalScrollView(a);scroll.setHorizontalScrollBarEnabled(false);scroll.setFillViewport(false);scroll.setClipToPadding(false);scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);scroll.setBackground(bg(LAV,16,0));scroll.setContentDescription(q("Dil seçmek için kaydırın","Swipe to choose language"));body.addView(scroll,lp(-1,48));
+        final int cell=Math.max(84,(width-4)/3),margin=(width-cell)/2,index=AppLanguage.index();
+        final float[] down={0,0};final boolean[] dragging={false};
+        HorizontalScrollView scroll=new HorizontalScrollView(a){
+            @Override public boolean dispatchTouchEvent(MotionEvent e){
+                int action=e.getActionMasked();
+                if(action==MotionEvent.ACTION_DOWN){down[0]=e.getX();down[1]=e.getY();dragging[0]=false;}
+                if(action==MotionEvent.ACTION_MOVE){float dx=e.getX()-down[0],dy=e.getY()-down[1];if(Math.abs(dx)>d(14)&&Math.abs(dx)>Math.abs(dy)){dragging[0]=true;getParent().requestDisallowInterceptTouchEvent(true);}}
+                if(action==MotionEvent.ACTION_UP&&dragging[0]){
+                    float dx=down[0]-e.getX();int step=Math.round(dx/d(cell));if(step==0&&Math.abs(dx)>d(18))step=dx>0?1:-1;
+                    int n=Math.max(0,Math.min(AppLanguage.CODES.length-1,index+step));
+                    MotionEvent cancel=MotionEvent.obtain(e);cancel.setAction(MotionEvent.ACTION_CANCEL);super.dispatchTouchEvent(cancel);cancel.recycle();getParent().requestDisallowInterceptTouchEvent(false);dragging[0]=false;
+                    if(n!=index)post(()->{a.applyLanguage(AppLanguage.CODES[n]);show(mode);});else smoothScrollTo(index*d(cell),0);return true;
+                }
+                if(action==MotionEvent.ACTION_CANCEL){dragging[0]=false;getParent().requestDisallowInterceptTouchEvent(false);post(()->smoothScrollTo(index*d(cell),0));}
+                return super.dispatchTouchEvent(e);
+            }
+        };scroll.setHorizontalScrollBarEnabled(false);scroll.setFillViewport(false);scroll.setClipToPadding(false);scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);scroll.setBackground(bg(LAV,16,0));scroll.setContentDescription(q("Dil seçmek için kaydırın","Swipe to choose language"));body.addView(scroll,lp(-1,48));
         LinearLayout row=new LinearLayout(a);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(d(margin),d(4),d(margin),d(4));scroll.addView(row,new HorizontalScrollView.LayoutParams(-2,-1));
-        final int index=AppLanguage.index();final boolean[] moved={false};final Runnable snap=()->{if(!moved[0])return;int n=Math.max(0,Math.min(AppLanguage.CODES.length-1,Math.round((float)scroll.getScrollX()/d(cell))));moved[0]=false;if(n!=index){a.applyLanguage(AppLanguage.CODES[n]);show(mode);}else scroll.smoothScrollTo(index*d(cell),0);};
-        for(int i=0;i<AppLanguage.CODES.length;i++){final int n=i;boolean selected=i==index;TextView chip=label(AppLanguage.NAMES[i],14,selected?PURPLE:GRAY,true,true);chip.setGravity(Gravity.CENTER);chip.setBackground(bg(selected?WHITE:LAV,14,selected?PURPLE:0));chip.setSelected(selected);chip.setMaxLines(1);chip.setTextSize(14);chip.setPadding(d(3),0,d(3),0);row.addView(chip,lp(cell,-1));click(chip,()->{if(n!=index){a.applyLanguage(AppLanguage.CODES[n]);show(mode);}});}
+        for(int i=0;i<AppLanguage.CODES.length;i++){final int n=i;boolean selected=i==index;TextView chip=label(AppLanguage.NAMES[i],14,selected?PURPLE:GRAY,true,true);chip.setGravity(Gravity.CENTER);chip.setBackground(bg(selected?WHITE:LAV,14,selected?PURPLE:0));chip.setSelected(selected);chip.setMaxLines(1);chip.setPadding(d(3),0,d(3),0);row.addView(chip,lp(cell,-1));click(chip,()->{if(n!=index){a.applyLanguage(AppLanguage.CODES[n]);show(mode);}else scroll.smoothScrollTo(index*d(cell),0);});}
         scroll.post(()->scroll.scrollTo(index*d(cell),0));
-        scroll.setOnTouchListener((v,event)->{if(event.getActionMasked()==MotionEvent.ACTION_DOWN)moved[0]=true;if(event.getActionMasked()==MotionEvent.ACTION_UP||event.getActionMasked()==MotionEvent.ACTION_CANCEL){scroll.removeCallbacks(snap);scroll.postDelayed(snap,220);}return false;});
-        scroll.setOnScrollChangeListener((v,x,y,oldX,oldY)->{if(moved[0]){scroll.removeCallbacks(snap);scroll.postDelayed(snap,240);}});
     }
     private void logo(){ImageView icon=new ImageView(a);icon.setImageResource(R.drawable.owner_neon_icon);icon.setContentDescription("Test Pro+");icon.setBackground(bg(0xff1b1136,24,0));icon.setClipToOutline(true);icon.setScaleType(ImageView.ScaleType.FIT_CENTER);LinearLayout.LayoutParams p=lp(86,86);p.gravity=Gravity.CENTER_HORIZONTAL;body.addView(icon,p);}
     private EditText edit(String hint,int type,int max){EditText e=new EditText(a);e.setSingleLine(true);e.setTextColor(INK);e.setHintTextColor(GRAY);e.setTextSize(16);e.setHint(hint);e.setContentDescription(hint);e.setInputType(type);e.setFilters(new InputFilter[]{new InputFilter.LengthFilter(max)});e.setPadding(d(14),0,d(13),0);e.setBackground(bg(WHITE,15,LINE));body.addView(e,lp(-1,52));gap(11+airy);return e;}
