@@ -64,16 +64,21 @@ def expect_under(title,value):
  raise AssertionError(f'{title} expected {value}')
 
 def fill_connection(url):
-    root=dump()
-    fields=[n for n in root.iter('node') if n.get('class')=='android.widget.EditText']
-    assert len(fields)==2,"Expected URL and token fields"
-    for n,value in zip(fields,[url,'A'*43]):
-        x,y,z,w=map(int,re.findall(r'\d+',n.get('bounds')))
-        shell('input','tap',str((x+z)//2),str((y+w)//2))
-        shell('input','text',value)
-    root=dump()
-    fields=[n for n in root.iter('node') if n.get('class')=='android.widget.EditText']
-    assert len(fields)==2 and fields[0].get('text')==url,'URL was not entered exactly'
+    for idx,value in enumerate([url,'A'*43]):
+        # First tap opens the keyboard and repositions the modal, so inspect every field afresh.
+        fields=[n for n in dump().iter('node') if n.get('class')=='android.widget.EditText']
+        assert len(fields)==2,"Expected URL and token fields"
+        n=fields[idx];x,y,z,w=map(int,re.findall(r'\d+',n.get('bounds')))
+        shell('input','tap',str((x+z)//2),str((y+w)//2));time.sleep(.5)
+        fields=[n for n in dump().iter('node') if n.get('class')=='android.widget.EditText']
+        assert len(fields)==2 and fields[idx].get('focused')=='true',f'Field {idx} did not gain focus'
+        shell('input','text',value);time.sleep(.3)
+        fields=[n for n in dump().iter('node') if n.get('class')=='android.widget.EditText']
+        if idx==0:
+            print('Synthetic URL field content:',fields[0].get('text'),flush=True)
+            assert fields[0].get('text')==url,'URL was not entered exactly'
+        else:
+            assert fields[0].get('text')==url,'URL changed while entering synthetic key'
     if 'mInputShown=true' in shell('dumpsys','input_method'):
         shell('input','keyevent','4');time.sleep(.4)
 
