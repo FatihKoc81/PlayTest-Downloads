@@ -43,7 +43,7 @@ def auth():
  raise AssertionError('Actual device credential did not unlock dashboard')
 def visible(v):return any(v in (n.get('text'),n.get('content-desc')) for n in dump().iter('node'))
 def open_fixture(mode):
- shell('am','start','-W','-n','com.example.fkpanelfixture/.Fixture','--es','mode',mode);time.sleep(2)
+ shell('am','force-stop','com.example.fkpanelfixture');shell('am','force-stop',P);print(shell('am','start','-W','-n','com.example.fkpanelfixture/.Fixture','--es','mode',mode),flush=True);time.sleep(2)
  for _ in range(3):
   if visible('Test raporu · gerçek veri değil') or visible('Geçersiz rapor'):return
   auth();time.sleep(.7)
@@ -56,7 +56,7 @@ adb('install','downloads/FK-Play-Panel-Test-1.0.0.apk');start();auth();expect('�
 adb('install','fixture.apk');open_fixture('valid');expect('Test raporu · gerçek veri değil');tap('KAYDET');expect('TEST VERİSİ · GERÇEK KULLANICI SAYISI DEĞİL');expect('8 uygulama  ·  2 veri kaydı');shot('03-fixture-dashboard')
 tap('ARENA ayrıntı');expect('ARENA');expect('Günlük aktif kullanıcı');expect('0');expect('Toplam ilk kez edinen kullanıcı');expect('7');shot('04-fixture-arena-detail')
 tap('‹ Uygulamalar');tap('DERBİ ayrıntı');expect('Günlük aktif cihaz');expect('4');shot('05-fixture-derbi-detail')
-tap('‹ Uygulamalar');open_fixture('invalid');expect('Geçersiz rapor');tap('TAMAM');expect('8 uygulama  ·  2 veri kaydı')
+tap('‹ Uygulamalar');start();auth();expect('TEST VERİSİ · GERÇEK KULLANICI SAYISI DEĞİL');expect('8 uygulama  ·  2 veri kaydı');open_fixture('invalid');expect('Geçersiz rapor');tap('TAMAM');expect('8 uygulama  ·  2 veri kaydı')
 tap('Yenile');expect('Yerel kayıt yenilendi');tap('TAMAM');expect('8 uygulama  ·  2 veri kaydı')
 start();auth();expect('TEST VERİSİ · GERÇEK KULLANICI SAYISI DEĞİL');expect('8 uygulama  ·  2 veri kaydı')
 tap('Veri kaynakları ve ayarlar');expect('Sahip gizliliği');shot('06-source-settings');tap('Kilitle');expect('KİLİTLİ · ÖZEL SAHİP VERİSİ');expect('Son veri: —');shot('01-locked-dashboard')
