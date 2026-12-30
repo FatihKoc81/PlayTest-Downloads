@@ -43,7 +43,11 @@ def edit(hint,value):
   root=dump()
   for n in root.iter('node'):
    if n.get('class')=='android.widget.EditText' and hint in (n.get('text'),n.get('content-desc'),n.get('hint')):
-    x,y,x2,y2=map(int,re.findall(r'\d+',n.get('bounds')));shell('input','tap',str((x+x2)//2),str((y+y2)//2));shell('input','text',value.replace(' ','%s'));shell('input','keyevent','4');time.sleep(.3);return
+    x,y,x2,y2=map(int,re.findall(r'\d+',n.get('bounds')));shell('input','tap',str((x+x2)//2),str((y+y2)//2));
+    if hint=='İstek veya sonuç kodu':
+     for start in range(0,len(value),48):shell('input','text',value[start:start+48]);time.sleep(.15)
+    else:shell('input','text',value.replace(' ','%s'))
+    shell('input','keyevent','4');time.sleep(.6);return
   shell('input','swipe','540','1870','540','500','400')
  raise AssertionError('Missing field '+hint)
 def code(v):return 'TPQA1:'+base64.urlsafe_b64encode(json.dumps(v,separators=(',',':')).encode()).decode()
@@ -56,7 +60,7 @@ def parsecode():
  raise AssertionError('Missing generated code')
 def qaHome():tap('‹ QA Paketleri')
 def import_code(v):
- tap('İstek ve sonuç kodu al');edit('İstek veya sonuç kodu',code(v));tap('Kodu incele ve kaydet');tap('Kaydet');time.sleep(.5)
+ tap('İstek ve sonuç kodu al');edit('İstek veya sonuç kodu',code(v));tap('Kodu incele ve kaydet');time.sleep(.8);expect('Kodu kaydet?');tap('KAYDET');time.sleep(.5)
 shell('cmd','connectivity','airplane-mode','enable');shell('svc','wifi','disable');shell('svc','data','disable')
 shell('input','keyevent','KEYCODE_WAKEUP');shell('wm','dismiss-keyguard');shell('input','keyevent','82');shell('am','force-stop','com.google.android.apps.nexuslauncher');shell('wm','size','1080x2400');shell('wm','density','420')
 adb('install','old.apk');start();expect('Başlamadan önce');tap('18 yaşındayım veya daha büyüğüm — devam et');expect('Merhaba!');tap('Testler');tap('Kontrol listesini aç');tap('Açılış ve kapanış durumunu işaretle');tap('Başarılı');tap('‹ Günlük ana sayfası');old=info();assert old[2]=='9'
