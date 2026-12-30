@@ -1,0 +1,21 @@
+name: Publish verified Test Pro+ 1.0.9
+on:
+  push:
+    branches: [candidate/test-pro-plus-v107-light-download]
+    paths: ['.github/workflows/publish-test-pro-plus-v109-packs.yml']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          echo '9b743e224dad54576d6d0c50aa5480faf81ee2e65beb9e06d8bfce38d6619eed  downloads/Test-Pro-Plus-Test-1.0.9.apk' | sha256sum -c
+          test "$(wc -c < downloads/Test-Pro-Plus-Test-1.0.9.apk)" -eq 156351
+          ! gh release view test-pro-plus-v109
+          gh release create test-pro-plus-v109 downloads/Test-Pro-Plus-Test-1.0.9.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title 'Test Pro+ 1.0.9 Test' --notes 'Verified signed Test APK. 20 personal QA points per distinct substantive recorded task; five records form a 100-point QA pack. Manual voluntary peer QA request and result codes, no online network, automatic enrollment, rewards or install/ratings incentives. Existing local records retained. Separate from Play.' --prerelease --latest=false
+          gh release view test-pro-plus-v109 --json assets --jq '.assets[] | {name,size,url}'
+        env:
+          GH_TOKEN: ${{ github.token }}
