@@ -86,6 +86,7 @@ home();sh('am','force-stop','com.fatihkoc.arena.mobile');open_fixture();record('
 longname='International Application Experience Verification'
 home();tap('Uygulamanı ekle');locate('Kalan Nova: 60');fill('Uygulamanın adı',longname.replace(' ','%s'));fill('Paket adı veya Play bağlantısı','com.example.privateqa.fixture');fill('Ortağın neyi test etsin?','Open%sthe%ssettings%sscreen%sand%scheck%snavigation.')
 tap('Ana sayfaya ekle · 60 Nova',True);locate('60 Nova harcansın mı?');shot('nova-confirm-rounded-360dp');tap('Vazgeç');tap('Ana sayfaya ekle · 60 Nova',True);tap('Onayla');home()
+def bounds(n):return list(map(int,re.findall(r"\d+",n.get("bounds",""))))
 def custom(density,shotname):
  locate(longname,True)
  for _ in range(7):
