@@ -45,10 +45,10 @@ def in_source_scope(textvalue):
 def expect_group():
  tap('Test grubunu aç',False);locate('Google test grubunu aç',False)
  wanted={prefix+n for n in NAMES for prefix in ['Kapalı test · ','Uygulamayı aç · ']};observed=set()
- for _ in range(14):
+ for _ in range(18):
   observed|={n.get('content-desc','') for n in dump().iter('node')}
   if wanted<=observed:break
-  scroll()
+  sh('input','swipe','540','1550','540','1100','650');time.sleep(.25)
  assert wanted<=observed,('group controls missing',wanted-observed)
 def screen_size(density=420):sh('wm','size','1080x2400');sh('wm','density',str(density))
 sh('cmd','connectivity','airplane-mode','enable');sh('svc','wifi','disable');sh('svc','data','disable')
