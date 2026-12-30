@@ -24,6 +24,17 @@ public final class OwnerCountCore {
         }
         return result;
     }
+    public static Long recentPlay(Map<String,?> lastSeen,long serverMillis) {
+        if(retained(lastSeen,serverMillis)==null)return null;
+        long count=0;for(Object v:lastSeen.values())if(timestamp(v,serverMillis-WINDOW_MS,serverMillis))count++;
+        return count;
+    }
+    public static Long retainedPlay(Map<String,?> lastSeen,long serverMillis) {
+        if(retained(lastSeen,serverMillis)==null)return null;
+        long count=0;for(Object v:lastSeen.values())if(timestamp(v,serverMillis-604800000L,serverMillis))count++;
+        // No measured retained history must not be presented as all users = zero.
+        return count==0?null:count;
+    }
     /** Retained, opted-in pseudonymous installations only; not lifetime Play acquisitions. */
     public static Long retained(Map<String,?> lastSeen,long serverMillis) {
         if(lastSeen==null || lastSeen.isEmpty() || serverMillis<=0) return null;

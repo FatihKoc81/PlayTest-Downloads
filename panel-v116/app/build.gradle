@@ -6,8 +6,8 @@ android {
         applicationId 'com.fatihkoc.playpanel.testbuild'
         minSdk 26
         targetSdk 36
-        versionCode 7
-        versionName '1.1.5-test'
+        versionCode 8
+        versionName '1.1.6-test'
     }
     sourceSets {
         main {
@@ -25,6 +25,7 @@ android {
 }
 dependencies {
     implementation 'com.google.firebase:firebase-auth:24.0.1'
+    implementation 'com.google.firebase:firebase-appcheck-playintegrity:20.1.1'
     implementation 'androidx.credentials:credentials:1.3.0'
     implementation 'androidx.credentials:credentials-play-services-auth:1.3.0'
     implementation 'com.google.android.libraries.identity.googleid:googleid:1.1.1'
