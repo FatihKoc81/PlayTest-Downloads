@@ -1,0 +1,53 @@
+name: Test Pro Plus 1.4.0 native real auth and upgrade
+on:
+  push:
+    branches: [ci/testpro-140-auth-metrics-native]
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools platforms;android-36 build-tools;36.0.0
+      - name: Verify exact signed APKs and SDK config identity before emulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --show-error --silent --location --retry 3 -o old.apk https://github.com/FatihKoc81/PlayTest-Downloads/releases/download/test-pro-plus-v139/Test-Pro-Plus-Test-1.3.9.apk
+          printf '%s  %s\n' '3f0bd8cd905bb017921c81bcb74a15b1582c51ba2ddea54db0433ef89a4e3775' old.apk | sha256sum -c -
+          cat delta-part-* > v140.zst
+          test "$(stat -c %s v140.zst)" -eq 3704287
+          zstd -q -d --patch-from=old.apk v140.zst -o new.apk
+          printf '%s  %s\n' 'ee3d5a9fd22215564c468a85eb5885cc9562daa9a809e09499d3092e63c2929e' new.apk | sha256sum -c -
+          test "$(stat -c %s new.apk)" -eq 5500378
+          BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
+          for apk in old.apk new.apk; do "$BUILD_TOOLS/apksigner" verify --print-certs "$apk" | grep -F '893a564557d72f0f186110e4ce4cd19503c4f31ae48377680563d64b9ce64c10'; done
+          "$BUILD_TOOLS/aapt" dump badging new.apk | grep -F "package: name='com.fatihkoc.testersqajournal.testbuild' versionCode='23' versionName='1.4.0-test'"
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          profile: pixel_4
+          arch: x86_64
+          cores: 2
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: |
+            python3 -u native140.py || { mkdir -p native140; adb exec-out screencap -p > native140/failure.png || true; exit 1; }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: testpro-140-native-screens
+          path: native140
+          retention-days: 5
