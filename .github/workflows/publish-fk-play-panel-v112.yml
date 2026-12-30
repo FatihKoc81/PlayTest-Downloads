@@ -1,4 +1,4 @@
-name: Verify and publish FK Play Panel 1.1.2
+name: Verify and publish FK Play Panel 1.1.2 (Android 14 package fix)
 on:
   push:
     branches: [candidate/fk-play-panel-v112-testers]
