@@ -1,0 +1,43 @@
+name: Test narrow privacy link in isolated derivative
+on:
+  push:
+    branches: [candidate/testpro135-privacy-check]
+    paths: ['qa/privacy-derivative.apk','qa/privacy-fixture.apk','qa/privacy-native.py','.github/workflows/testpro135-privacy-check.yml']
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: android-actions/setup-android@v3
+        with: {packages: 'platform-tools platforms;android-36 build-tools;36.0.0'}
+      - name: Verify exact derivative and matching Play DEX
+        run: |
+          set -euo pipefail
+          echo '06b74e6b4ede44f7cd4df679c27d313db0a2396771dc3953f58cb641b172aeb6  qa/privacy-derivative.apk' | sha256sum -c
+          echo '5b86324d165521fffc21ead00af63959d2e20a73f1da9eb0f87676fe9941478e  qa/privacy-fixture.apk' | sha256sum -c
+          test "$(unzip -p qa/privacy-derivative.apk classes.dex | sha256sum | cut -d' ' -f1)" = 20cee3e67aaf249960221ba76aa17aa317fe710ed3a73fdeb204909394f817d5
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify qa/privacy-derivative.apk
+      - name: Enable KVM
+        run: |
+          sudo mkdir -p /etc/udev/rules.d
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        env:
+          COMPLIANCE_APK: qa/privacy-derivative.apk
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_4
+          disable-animations: true
+          script: python3 qa/privacy-native.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: isolated-privacy-link-native-evidence
+          path: owner-native/
