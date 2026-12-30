@@ -1,0 +1,21 @@
+name: Publish verified Test Pro+ 1.0.8
+on:
+  push:
+    branches: [candidate/test-pro-plus-v107-light-download]
+    paths: ['.github/workflows/publish-test-pro-plus-v108-light.yml']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          echo 'defee0bcd56b33505a65b49280b7064226ae7c28e777a6d70b113675d399532c  downloads/Test-Pro-Plus-Test-1.0.8.apk' | sha256sum -c
+          test "$(wc -c < downloads/Test-Pro-Plus-Test-1.0.8.apk)" -eq 148159
+          ! gh release view test-pro-plus-v108
+          gh release create test-pro-plus-v108 downloads/Test-Pro-Plus-Test-1.0.8.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title 'Test Pro+ 1.0.8 Test' --notes 'Verified signed Test-only APK. Approved light design, five functional tabs, eight official app links, clean keyboard dismissal, local journals preserved. Not Google Play.' --prerelease --latest=false
+          gh release view test-pro-plus-v108 --json assets --jq '.assets[] | {name,size,url}'
+        env:
+          GH_TOKEN: ${{ github.token }}
