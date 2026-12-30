@@ -71,6 +71,14 @@ public final class ProductionOwnerAdapter {
         // UI clears its aggregate view immediately; stale callbacks are suppressed by generation.
     }
     public void close(){onLocalLock();worker.shutdownNow();app.delete();}
+    // Normal activity teardown or an APK upgrade must not log out an existing Firebase owner.
+    // No data can be read again until Android credential unlock and a fresh verified UID marker.
+    public void closeForRecreation(){
+        unlocked=false;generation++;busy=false;
+        if(cancel!=null)cancel.cancel();cancel=null;
+        HttpsURLConnection h=activeConnection;if(h!=null)h.disconnect();
+        worker.shutdownNow();app.delete();
+    }
     private boolean session(int serial){return unlocked&&generation==serial&&!activity.isFinishing();}
     public void signIn(AuthCallback cb){
         if(!unlocked||busy||ownerEmail==null){cb.result(false,false,"Önce yerel kilidi açın");return;}

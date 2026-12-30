@@ -1,8 +1,8 @@
-name: Build FK Play Panel 1.1.6 unsigned
+name: Build FK Play Panel 1.1.7 unsigned
 on:
   push:
-    branches: [candidate/fk-play-panel-v116-owner]
-    paths: ['.github/workflows/build-fk-play-panel-v116.yml']
+    branches: [candidate/fk-play-panel-v117-owner]
+    paths: ['.github/workflows/build-fk-play-panel-v117.yml']
 permissions:
   contents: read
 jobs:
@@ -19,7 +19,7 @@ jobs:
         with:
           gradle-version: '8.11.1'
       - name: Build source without private config or signing keys
-        working-directory: panel-v116
+        working-directory: panel-v117
         run: |
           set -euo pipefail
           export ANDROID_HOME=/usr/local/lib/android/sdk
@@ -39,9 +39,7 @@ jobs:
           sha256sum "$apk"
       - uses: actions/upload-artifact@v4
         with:
-          name: fk-play-panel-v116-unsigned
-          path: panel-v116/app/build/outputs/apk/release/app-release-unsigned.apk
+          name: fk-play-panel-v117-unsigned
+          path: panel-v117/app/build/outputs/apk/release/app-release-unsigned.apk
           retention-days: 7
 
-
-# Owner stale-only retention and token expiry gate

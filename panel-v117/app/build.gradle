@@ -6,8 +6,8 @@ android {
         applicationId 'com.fatihkoc.playpanel.testbuild'
         minSdk 26
         targetSdk 36
-        versionCode 8
-        versionName '1.1.6-test'
+        versionCode 9
+        versionName '1.1.7-test'
     }
     sourceSets {
         main {
