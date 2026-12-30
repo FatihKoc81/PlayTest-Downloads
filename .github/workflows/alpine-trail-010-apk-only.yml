@@ -1,0 +1,58 @@
+name: Publish exact ALPINE TRAIL 0.1.0 test APK only
+on:
+  push:
+    branches: [release-stage/alpine-trail-010-exact]
+    paths: ['.github/workflows/alpine-trail-010-apk-only.yml']
+permissions:
+  contents: write
+concurrency:
+  group: alpine-trail-010-exact-public-apk
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Download pinned official open-source Godot Android template
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 4 --max-time 600 https://github.com/godotengine/godot-builds/releases/download/4.8-stable/Godot_v4.8-stable_export_templates.tpz -o "$RUNNER_TEMP/godot-templates.tpz"
+          echo "b8469c093e25fab3b78c8e3e12474cd962550116ba363eac7bb83adc9c730c78  $RUNNER_TEMP/godot-templates.tpz" | sha256sum -c --strict
+          unzip -p "$RUNNER_TEMP/godot-templates.tpz" templates/android_debug.apk > "$RUNNER_TEMP/android_debug.apk"
+          echo "1814b37b1cb96da6ea6215fefeba2fe48c352f6c1c1a082493dc2bd2031cb023  $RUNNER_TEMP/android_debug.apk" | sha256sum -c --strict
+      - name: Reconstruct and verify byte-for-byte previously signed APK
+        run: |
+          set -euo pipefail
+          mkdir -p output
+          /usr/bin/python3 alpine-trail-apk-stage/reconstruct.py alpine-trail-apk-stage "$RUNNER_TEMP/android_debug.apk" output/ALPINE-TRAIL-0.1.0-Test.apk
+          apk=output/ALPINE-TRAIL-0.1.0-Test.apk
+          echo '123983dddb32fafd371196152d2df3ea3bde402900306dee8b2bb8b5d40390b4  output/ALPINE-TRAIL-0.1.0-Test.apk' | sha256sum --check --strict
+          test "$(stat -c %s "$apk")" = 57209349
+          tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+          test -x "$tools/apksigner" && test -x "$tools/aapt2"
+          "$tools/apksigner" verify --verbose --print-certs "$apk" | tee "$RUNNER_TEMP/cert.txt"
+          grep -Ex '(Signer #1|V3\.0 Signer:) certificate SHA-256 digest: ef17555bea518a3e5ebbee38c82996f115f65f801e544ac0ed7d92be86d6acd3' "$RUNNER_TEMP/cert.txt"
+          grep -Fx 'Number of signers: 1' "$RUNNER_TEMP/cert.txt"
+          grep -Fx 'Verified using v2 scheme (APK Signature Scheme v2): true' "$RUNNER_TEMP/cert.txt"
+          "$tools/zipalign" -c -P 16 4 "$apk"
+          "$tools/aapt2" dump badging "$apk" | grep -F "package: name='com.fatihkoc.alpinetrail' versionCode='1' versionName='0.1.0'"
+      - name: Publish only the exact APK as a non-latest standalone public test release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=alpine-trail-test-v010
+          repo=FatihKoc81/PlayTest-Downloads
+          test "$GITHUB_REPOSITORY" = "$repo"
+          if gh release view "$tag" --repo "$repo" >/dev/null 2>&1; then
+            echo "Existing tag/release; refusing to replace any asset"; exit 1
+          fi
+          gh release create "$tag" output/ALPINE-TRAIL-0.1.0-Test.apk --repo "$repo" --target 449df9c6a865fc6a9747bca76701359fc1fe5ea1 --title "ALPINE TRAIL 0.1.0 Android Test" --prerelease --latest=false --notes-file alpine-trail-apk-stage/release-notes.md
+          url="https://github.com/$repo/releases/download/$tag/ALPINE-TRAIL-0.1.0-Test.apk"
+          curl -fsSL --retry 5 "$url" -o "$RUNNER_TEMP/public.apk"
+          echo "123983dddb32fafd371196152d2df3ea3bde402900306dee8b2bb8b5d40390b4  $RUNNER_TEMP/public.apk" | sha256sum --check --strict
+          test "$(stat -c %s "$RUNNER_TEMP/public.apk")" = 57209349
+          echo "Verified public full HTTP download: $url"
