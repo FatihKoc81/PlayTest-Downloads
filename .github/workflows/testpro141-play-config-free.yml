@@ -1,7 +1,7 @@
 name: Compile Test Pro Plus production candidate without live configuration
 on:
   push:
-    branches: [candidate/testpro-141-play-config-free]
+    branches: [candidate/testpro-141-play-final-configfree]
 permissions:
   contents: read
 jobs:
@@ -24,7 +24,7 @@ jobs:
         run: |
           set -euo pipefail
           cat source-part-* > source.zip
-          echo '8635e8c4e0b0f64b16b405e581c1fff858eaa5841cb626f85113432007b3fbb5  source.zip' | sha256sum -c -
+          echo '5dbd831345ddf78a5fbd84bb8c96fece45d79102eda4facbd99ed28a41d75a21  source.zip' | sha256sum -c -
           mkdir code; unzip -q source.zip -d code
           ! find code -iname '*google-services*' -o -iname '*presence*.json' -o -iname '*.p12' -o -iname '*.jks' | grep .
           cd code
@@ -40,6 +40,6 @@ jobs:
           sha256sum "$bundle"
       - uses: actions/upload-artifact@v4
         with:
-          name: test-pro-plus-141-production-config-free-unsigned
+          name: test-pro-plus-141-production-final-configfree-unsigned
           path: code/app/build/outputs/bundle/release/app-release.aab
           retention-days: 7
