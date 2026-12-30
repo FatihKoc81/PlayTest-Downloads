@@ -1,0 +1,81 @@
+name: Offline production source migration fixture
+on:
+  push:
+    branches: [ci/testpro-143-play-offline-upgrade]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - name: Compile unsigned config-free AAB, not for publication
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat source-part-* > source.zip
+          echo '350fc0e26a1b16f1e4a8a7ac60ddbc244f1599f5ddf77a68149dad83c578dbaf  source.zip' | sha256sum -c -
+          mkdir code; unzip -q source.zip -d code
+          ! find code -iname '*google-services*' -o -iname '*presence*.json' -o -iname '*.p12' -o -iname '*.jks' | grep .
+          cd code
+          export ANDROID_HOME=/usr/local/lib/android/sdk
+          export ANDROID_SDK_ROOT="$ANDROID_HOME"
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          test -f "$ANDROID_HOME/platforms/android-36/android.jar" || "$sdk" 'platforms;android-36'
+          test -x "$ANDROID_HOME/build-tools/36.0.0/aapt" || "$sdk" 'build-tools;36.0.0'
+          gradle --no-daemon assembleRelease
+          cd ..
+          cat base-part-* > baseline.zip
+          echo '5249117d7e8e55ad4ba3d351686002b5a939d17a788bb961686d69a9f98bd99d  baseline.zip' | sha256sum -c -
+          mkdir baseline
+          unzip -q baseline.zip -d baseline
+          ! find baseline -iname '*.p12' -o -iname '*.jks' -o -iname '*google-services*' | grep .
+          b="$ANDROID_HOME/build-tools/36.0.0"
+          jar="$ANDROID_HOME/platforms/android-36/android.jar"
+          mkdir -p baseline/out/{classes,dex,gen}
+          (cd baseline; "$b/aapt2" compile --dir res -o out/res.zip
+          "$b/aapt2" link --manifest AndroidManifest.xml -I "$jar" --java out/gen --custom-package com.fatihkoc.testersqajournal -o out/base.apk out/res.zip
+          javac -encoding UTF-8 -source 8 -target 8 -Xlint:-options -bootclasspath "$b/core-lambda-stubs.jar:$jar" -d out/classes src/*.java out/gen/com/fatihkoc/testersqajournal/R.java
+          (cd out/classes; zip -q -r ../classes.jar .)
+          "$b/d8" --min-api 26 --lib "$jar" --output out/dex out/classes.jar
+          (cd out/dex; zip -q -0 ../base.apk classes.dex)
+          "$b/zipalign" -f -P 16 4 out/base.apk out/unsigned.apk)
+          keytool -genkeypair -alias fixture -keystore fixture.p12 -storetype PKCS12 -storepass android -keypass android -dname 'CN=Offline CI fixture only' -keyalg RSA -validity 1
+          "$b/apksigner" sign --ks fixture.p12 --ks-pass pass:android --out baseline.apk baseline/out/unsigned.apk
+          "$b/zipalign" -f -P 16 4 code/app/build/outputs/apk/release/app-release-unsigned.apk aligned.apk
+          "$b/apksigner" sign --ks fixture.p12 --ks-pass pass:android --out candidate.apk aligned.apk
+          rm -f fixture.p12
+          "$b/aapt" dump badging baseline.apk | head -1 | grep -q "package: name='com.fatihkoc.testersqajournal' versionCode='18'"
+          "$b/aapt" dump badging candidate.apk | head -1 | grep -q "package: name='com.fatihkoc.testersqajournal' versionCode='26'"
+      - name: Enable emulator KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Offline production source migration fixture
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_4
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: python3 -u native143-play.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native143-play-source-fixture
+          path: native143-play-fixture/
+          if-no-files-found: ignore
+          retention-days: 3
