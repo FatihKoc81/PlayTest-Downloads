@@ -1,0 +1,53 @@
+name: Test Pro Plus 1.3.7 native dark home and packs
+on:
+  push:
+    branches:
+      - ci/testpro-137-home-native
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 28
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools platforms;android-36 build-tools;36.0.0
+      - name: Verify exact signed APK identity before emulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat payload/chunk-* > new.apk
+          printf 'd1581fd3b99567a2dd1b4e8a339f23315e82407bcf143816145aa291ecd435db  new.apk\n' | sha256sum -c -
+          curl --fail --show-error --silent --location --retry 2 --output old.apk https://github.com/FatihKoc81/PlayTest-Downloads/releases/download/test-pro-plus-v136/Test-Pro-Plus-Test-1.3.6.apk
+          printf 'a734faa5f59a37de384564a12fec56839deb51fd4564a85b02e0e7eb16dbd819  old.apk\n' | sha256sum -c -
+          BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
+          for apk in old.apk new.apk; do
+            "$BUILD_TOOLS/apksigner" verify --print-certs "$apk" | grep -F '893a564557d72f0f186110e4ce4cd19503c4f31ae48377680563d64b9ce64c10'
+          done
+          "$BUILD_TOOLS/aapt" dump badging new.apk | grep -F "package: name='com.fatihkoc.testersqajournal.testbuild' versionCode='20' versionName='1.3.7-test'"
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          profile: pixel_4
+          arch: x86_64
+          cores: 2
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: |
+            python3 -u native137.py || { mkdir -p native137; adb exec-out screencap -p > native137/failure.png || true; adb shell uiautomator dump /sdcard/native137-failure.xml || true; adb pull /sdcard/native137-failure.xml native137/failure.xml || true; exit 1; }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: testpro-137-native-screens
+          path: native137
+          retention-days: 5
