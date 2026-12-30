@@ -1,0 +1,36 @@
+name: QUARRY WORKS 0.1.0 PROVISIONAL physical-device Test
+on:
+  push:
+    branches: ["candidate/quarry-works-v010-provisional"]
+    paths: [".github/workflows/publish-quarry-works-v010-provisional.yml"]
+permissions:
+  contents: write
+jobs:
+  exact-provisional-test-distribution:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Reconstruct and verify only exact existing signed Test APK
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 2 --silent --show-error 'https://github.com/FatihKoc81/PlayTest-Downloads/releases/download/jade-eclipse-v012/JADE-ECLIPSE-0.1.2-Test.apk' -o /tmp/jade-base.apk
+          echo '6b6ca1a11bc40faa9347f5c82689c1c639dc1e2a2569744ad1c5b93af244c0d4  /tmp/jade-base.apk' | sha256sum -c -
+          echo 'e39f97dcc9bfe9178706d40cb169fee8b9c8e5695d9b168a5d39fd1b1fce14e0  quarry-works-v010/patch.zst' | sha256sum -c -
+          zstd --patch-from=/tmp/jade-base.apk -d quarry-works-v010/patch.zst -o QUARRY-WORKS-0.1.0-Test.apk
+          echo 'c3d2565dd73ff355c1f3bc447c904997081171c054b407b6588697f8f694b4db  QUARRY-WORKS-0.1.0-Test.apk' | sha256sum -c -
+          test "$(stat -c '%s' QUARRY-WORKS-0.1.0-Test.apk)" = 55174039
+          BS=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1 | xargs dirname)
+          "$BS/apksigner" verify --print-certs QUARRY-WORKS-0.1.0-Test.apk | tee cert.txt
+          grep -q '47f3469b0c5fd1c60149216eeefcc7bd047def2b7784f3d59bfd6f5f32773ae5' cert.txt
+          "$BS/aapt" dump badging QUARRY-WORKS-0.1.0-Test.apk | grep -F "package: name='com.fkgame.quarryworks.test' versionCode='1' versionName='0.1.0'"
+          ! "$BS/aapt" dump permissions QUARRY-WORKS-0.1.0-Test.apk | grep -F 'android.permission.INTERNET'
+      - name: Publish only authorized provisional physical-device TEST APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if gh release view quarry-works-v010-provisional --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo 'Existing release found; refusing overwrite'; exit 1
+          fi
+          gh release create quarry-works-v010-provisional QUARRY-WORKS-0.1.0-Test.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title 'QUARRY WORKS 0.1.0 — PROVISIONAL TEST (Android touch verification incomplete)' --prerelease --notes 'ONLY provisional physical-device Test build; NOT Play or production release. Signed exact frozen APK; all nine menu/physics tests using exported Godot resources passed on Linux, and app menu rendered on an Android emulator. Android touchscreen all-nine gate DID NOT PASS: Android system first-use fullscreen prompt and a partially occluded ANR dialog prevented completion; affected process could not be verified. Actual Android device performance and all touch controls remain unverified. Install only if voluntarily testing this pre-release. No internet permission. Original offline game, nine playable heavy machinery modes; visual style is an early stylized 3D prototype, not photoreal.'
