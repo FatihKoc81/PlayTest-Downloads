@@ -64,7 +64,7 @@ jobs:
           set -euo pipefail
           APK=downloads/Test-Pro-Plus-Test-1.3.5.apk
           TAG=test-pro-plus-v135
-          gh release create "$TAG" "$APK" --target "$GITHUB_SHA" --prerelease --title 'Test Pro+ 1.3.5 - unified stable Test' --notes 'Upgrades existing stable 1.2.1 testbuild with same signature. New purple dashboard with eight verified original icons, local signed-peer safety, FK Game, personal QA and voluntary peer or group QA. Local records retained. Existing separate teamtest/fusiontest records remain separate. No Play changes.'
+          if ! gh release view "$TAG" >/dev/null 2>&1; then gh release create "$TAG" "$APK" --target "$GITHUB_SHA" --prerelease --title 'Test Pro+ 1.3.5 - unified stable Test' --notes 'Upgrades existing stable 1.2.1 testbuild with same signature. New purple dashboard with eight verified original icons, local signed-peer safety, FK Game, personal QA and voluntary peer or group QA. Local records retained. Existing separate teamtest/fusiontest records remain separate. No Play changes.'; fi
           curl -fLsS --retry 3 "https://github.com/FatihKoc81/PlayTest-Downloads/releases/download/$TAG/Test-Pro-Plus-Test-1.3.5.apk" -o remote.apk
           test "$(stat -c%s remote.apk)" = 1754174
           echo 'a7fffe17e803419a8b322f01c867607096d78607b6bb483bca2811c0c8ae3f76  remote.apk' | sha256sum -c
