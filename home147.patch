@@ -1,0 +1,153 @@
+--- a/src/DarkWorkspace.java
++++ b/src/DarkWorkspace.java
+@@ -32,7 +32,8 @@
+  // Normal short titles keep 17sp. At larger accessibility scales prefer two
+  // readable lines and an intrinsically taller card instead of clipping metadata.
+  final class FitTitle extends TextView {
+-    FitTitle(String title){super(DarkWorkspace.this.a);setText(title);setTextColor(FG);setTypeface(Typeface.create("sans-serif",Typeface.BOLD));setIncludeFontPadding(false);setEllipsize(TextUtils.TruncateAt.END);setMaxLines(2);}
++    final float preferred;
++    FitTitle(String title,float preferred){super(DarkWorkspace.this.a);this.preferred=preferred;setText(title);setTextColor(FG);setTypeface(Typeface.create("sans-serif",Typeface.BOLD));setIncludeFontPadding(false);setEllipsize(TextUtils.TruncateAt.END);setMaxLines(2);}
+     @Override protected void onMeasure(int wm,int hm){
+       int available=View.MeasureSpec.getSize(wm)-getPaddingLeft()-getPaddingRight();
+       float minSp=getResources().getConfiguration().fontScale>1.15f?14f:12f;
+@@ -40,17 +41,18 @@
+       float chosenPx=android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP,minSp,getResources().getDisplayMetrics());
+       boolean oneLine=false;
+       if(available>0&&View.MeasureSpec.getMode(wm)!=View.MeasureSpec.UNSPECIFIED){
+-        for(float sp=17f;sp>=minSp;sp-=.5f){
++        for(float sp=preferred;sp>=minSp;sp-=.5f){
+           float px=android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP,sp,getResources().getDisplayMetrics());paint.setTextSize(px);
+           if(paint.measureText(getText().toString())<=available){chosenPx=px;oneLine=true;break;}
+         }
+-      }else{chosenPx=android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP,17,getResources().getDisplayMetrics());}
++      }else{chosenPx=android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP,preferred,getResources().getDisplayMetrics());}
+       int lines=oneLine?1:2;if(getMaxLines()!=lines)setMaxLines(lines);
+       if(Math.abs(getTextSize()-chosenPx)>.1f)setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,chosenPx);
+       super.onMeasure(wm,hm);
+     }
+  }
+- TextView fitTitle(LinearLayout p,String s,int space){TextView t=new FitTitle(s);LinearLayout.LayoutParams z=lp(-1,-2);z.bottomMargin=d(space);p.addView(t,z);return t;}
++ TextView fitTitle(LinearLayout p,String s,int space){return fitTitle(p,s,space,17);}
++ TextView fitTitle(LinearLayout p,String s,int space,int preferred){TextView t=new FitTitle(s,preferred);LinearLayout.LayoutParams z=lp(-1,-2);z.bottomMargin=d(space);p.addView(t,z);return t;}
+  LinearLayout row(){LinearLayout x=new LinearLayout(a);x.setGravity(Gravity.CENTER_VERTICAL);return x;}
+  LinearLayout fill(LinearLayout x){LinearLayout w=a.vertical();x.addView(w,new LinearLayout.LayoutParams(0,-2,1));return w;}
+  void gap(LinearLayout p,int h){p.addView(new View(a),lp(-1,h));}
+@@ -110,13 +112,13 @@
+  void home(){
+     a.base("home");
+     // Compact pinned own-app header: one card replaces the redundant title/subtitle/section.
+-    a.headerHost.setPadding(d(16),d(7),d(16),d(10));
++    a.headerHost.setPadding(d(16),d(5),d(16),d(5));
+     ownAppCard();
+-    a.page.setPadding(d(16),0,d(16),d(20));
+-    LinearLayout add=row();add.setPadding(d(8),d(6),d(10),d(6));GradientDrawable dash=color(BG,13);dash.setStroke(d(1),0xff435056,d(7),d(5));add.setBackground(dash);a.page.addView(add,lp(-1,88));
+-    FrameLayout plus=new FrameLayout(a);plus.setBackground(color(0xff252e31,15));Glyph pg=new Glyph(1,FADE);plus.addView(pg,new FrameLayout.LayoutParams(-1,-1));add.addView(plus,lp(70,70));
++    a.page.setPadding(d(13),0,d(13),d(20));
++    LinearLayout add=row();add.setPadding(d(8),d(4),d(10),d(4));GradientDrawable dash=color(BG,13);dash.setStroke(d(1),0xff435056,d(7),d(5));add.setBackground(dash);a.page.addView(add,lp(-1,66));
++    FrameLayout plus=new FrameLayout(a);plus.setBackground(color(0xff252e31,15));Glyph pg=new Glyph(1,FADE);plus.addView(pg,new FrameLayout.LayoutParams(-1,-1));add.addView(plus,lp(54,54));
+     LinearLayout w=fill(add);w.setPadding(d(11),0,d(5),0);TextView addName=label(w,q("Uygulamanı ekle","Add your app"),17,FG,true,6);TextView addSub=label(w,q("Özel liste · 60 Nova","Private list · 60 Nova"),13,SUB,false,0);addName.setMaxLines(2);addSub.setMaxLines(2);add.addView(new Glyph(2,FADE),lp(22,28));click(add,q("Uygulamanı ekle","Add your app"),h::homeListing);
+-    gap(a.page,10);
++    gap(a.page,5);
+     LinearLayout catalog=a.vertical();a.page.addView(catalog,lp(-1,-2));
+     ArrayList<HomeCardFit> cards=new ArrayList<>();
+     for(int i=0;i<AppDirectory.NAMES.length;i++)cards.add(homeCard(catalog,i));
+@@ -180,23 +182,23 @@
+     int i=savedOwnApp();JSONObject team=activeOwnTeam(i);int approved=ownApproved(team);int target=team==null?-1:team.optInt("cap",0)-1;if(target<1){approved=-1;target=-1;}
+     // Fixed header preserves notification and balance access when the catalog scrolls.
+     LinearLayout card=card(a.headerHost,-2,0);card.setOrientation(LinearLayout.HORIZONTAL);card.setGravity(Gravity.CENTER_VERTICAL);
+-    card.setPadding(d(10),d(10),d(10),d(10));card.setMinimumHeight(d(116));card.setBackground(edge(CARD,17,EDGE));
++    card.setPadding(d(10),d(6),d(10),d(6));card.setMinimumHeight(d(112));card.setBackground(edge(CARD,17,EDGE));
+     LinearLayout main=a.vertical();main.setGravity(Gravity.CENTER_VERTICAL);card.addView(main,new LinearLayout.LayoutParams(0,-2,1));
+     // Keep app-open and app-selection actions distinct, independent of the right controls.
+     LinearLayout primary=row();primary.setGravity(Gravity.CENTER_VERTICAL);main.addView(primary,lp(-1,-2));
+     if(i>=0)a.badge(primary,i,52);else{FrameLayout plus=new FrameLayout(a);plus.setBackground(color(0xff252e31,13));plus.addView(new Glyph(1,FADE),new FrameLayout.LayoutParams(-1,-1));primary.addView(plus,lp(52,52));}
+     LinearLayout details=fill(primary);details.setPadding(d(9),0,d(5),0);
+-    TextView heading=label(details,i<0?q("Uygulamanı seç","Choose your app"):AppDirectory.NAMES[i],17,FG,true,6);heading.setMaxLines(2);heading.setEllipsize(TextUtils.TruncateAt.END);
++    TextView heading=label(details,i<0?q("Uygulamanı seç","Choose your app"):AppDirectory.NAMES[i],17,FG,true,3);heading.setMaxLines(2);heading.setEllipsize(TextUtils.TruncateAt.END);
+     meter(details,approved<0?0:approved,target<1?1:target,GREEN,0xff303b38);
+     String count=approved<0?q("— / — testçi","— / — testers"):approved+" / "+target+" "+q("testçi","testers");
+-    TextView measure=label(details,count,13,approved<0?SUB:GREEN,true,3);measure.setPadding(0,d(4),0,0);
++    TextView measure=label(details,count,13,approved<0?SUB:GREEN,true,1);measure.setPadding(0,d(2),0,0);
+     String caption=team==null?q("Aktif ekip verisi yok","No active team data"):q("Yerel onaylı QA · ","Local approved QA · ")+team.optString("name");TextView hint=label(details,caption,10,SUB,false,0);hint.setMaxLines(2);hint.setEllipsize(TextUtils.TruncateAt.END);
+     final JSONObject openTeam=team;
+     click(primary,i<0?q("Uygulamanı seç","Choose your app"):q("Uygulamam · ","My app · ")+AppDirectory.NAMES[i],i<0?this::chooseOwnApp:openTeam!=null?()->h.room(openTeam):()->a.appDetail(i));
+-    LinearLayout selectRow=row();selectRow.setGravity(Gravity.CENTER_VERTICAL);selectRow.setPadding(0,d(4),d(5),0);main.addView(selectRow,lp(-1,43));
++    LinearLayout selectRow=row();selectRow.setGravity(Gravity.CENTER_VERTICAL);selectRow.setPadding(0,d(1),d(5),0);main.addView(selectRow,lp(-1,49));
+     TextView select=word(q("Uygulama seç","Choose app"),12,0xffc7b7ff,true);select.setGravity(Gravity.CENTER);
+     select.setBackground(edge(0xff242332,10,0xff3b354b));select.setSingleLine(true);select.setPadding(d(8),0,d(8),0);
+-    selectRow.addView(select,lp(-1,38));click(select,q("Uygulama seç","Choose app"),this::chooseOwnApp);
++    selectRow.addView(select,lp(-1,48));click(select,q("Uygulama seç","Choose app"),this::chooseOwnApp);
+     // Notification above personal Nova, contained by the same surrounding card, not separate header.
+     LinearLayout right=a.vertical();right.setGravity(Gravity.CENTER);right.setPadding(d(8),0,0,0);
+     card.addView(right,lp(85,-2));
+@@ -206,43 +208,43 @@
+     click(icon,q("Bildirimler","Notifications")+(pending<0?" · "+q("Veri yok","Unavailable"):pending>0?" · "+pending+" "+q("bekleyen","pending"):" · 0"),this::notifications);
+     int points=points();TextView coin=word("✦  "+(points<0?"—":String.valueOf(points))+" Nova",13,FG,true);coin.setGravity(Gravity.CENTER);coin.setSingleLine(true);
+     coin.setAutoSizeTextTypeUniformWithConfiguration(10,13,1,android.util.TypedValue.COMPLEX_UNIT_SP);coin.setPadding(d(4),0,d(4),0);coin.setBackground(edge(0xff292b2d,14,0xff414346));
+-    LinearLayout.LayoutParams cp=lp(-1,42);cp.topMargin=d(7);right.addView(coin,cp);
++    LinearLayout.LayoutParams cp=lp(-1,48);cp.topMargin=d(4);right.addView(coin,cp);
+     click(coin,q("Kullanılabilir Nova","available Nova")+": "+(points<0?"—":points),()->h.init(h::wallet));
+  }
+  final class HomeCardFit {
+     final LinearLayout card,bottom;final View icon,test;
+     HomeCardFit(LinearLayout c,View im,LinearLayout b,View testButton){card=c;icon=im;bottom=b;test=testButton;}
+     void apply(int height,int margin,boolean compact){
+-      int pad=d(compact?6:7),iconSize=compact?Math.min(d(68),height-2*pad):d(68),buttonHeight=compact?Math.max(d(48),Math.min(d(57),height-2*pad)):d(57);
++      int pad=d(compact?4:6),iconSize=compact?Math.min(d(80),height-2*pad):d(80),buttonHeight=compact?Math.max(d(48),Math.min(d(61),height-2*pad)):d(61);
+       if(card.getMinimumHeight()!=height)card.setMinimumHeight(height);
+       LinearLayout.LayoutParams c=(LinearLayout.LayoutParams)card.getLayoutParams();
+       if(c.bottomMargin!=margin){c.bottomMargin=margin;card.setLayoutParams(c);}
+-      if(card.getPaddingTop()!=pad||card.getPaddingBottom()!=pad)card.setPadding(d(8),pad,d(9),pad);
+-      resize(icon,iconSize,iconSize);resize(bottom,d(109),buttonHeight);resize(test,d(65),buttonHeight);
++      if(card.getPaddingTop()!=pad||card.getPaddingBottom()!=pad)card.setPadding(d(7),pad,d(8),pad);
++      resize(icon,iconSize,iconSize);resize(bottom,d(110),buttonHeight);resize(test,d(66),buttonHeight);
+     }
+     void resize(View v,int w,int h){android.view.ViewGroup.LayoutParams p=v.getLayoutParams();if(p.width!=w||p.height!=h){p.width=w;p.height=h;v.setLayoutParams(p);}}
+  }
+  void fitHomeCards(ScrollView viewport,LinearLayout catalog,ArrayList<HomeCardFit> cards){
+     if(!viewport.isAttachedToWindow()||!"home".equals(a.screen)||viewport!=a.page.getParent()||viewport.getHeight()<=0||catalog.getTop()<=0)return;
+     int available=viewport.getHeight()-viewport.getPaddingTop()-viewport.getPaddingBottom()-catalog.getTop()-d(2);
+-    int slot=available/5,margin=d(7),height=d(93);boolean compact=false;
++    int slot=available/5,margin=d(4),height=d(104);boolean compact=false;
+     // Preserve readable larger text and the existing full-height layout on
+     // constrained accessibility/small screens rather than clipping content.
+-    if(a.getResources().getConfiguration().fontScale<=1.15f&&slot<d(100)&&slot-d(6)>=d(70)){
+-       margin=d(6);height=Math.min(d(93),slot-margin);compact=true;
++    if(a.getResources().getConfiguration().fontScale<=1.15f&&slot<d(108)&&slot-d(4)>=d(78)){
++       margin=d(4);height=Math.min(d(104),slot-margin);compact=true;
+     }
+     for(HomeCardFit row:cards)row.apply(height,margin,compact);
+  }
+  HomeCardFit homeCard(LinearLayout p,int i){
+-    LinearLayout c=card(p,-2,7);c.setMinimumHeight(d(93));c.setGravity(Gravity.CENTER_VERTICAL);c.setOrientation(LinearLayout.HORIZONTAL);c.setPadding(d(8),d(7),d(9),d(7));
+-    a.badge(c,i,68);View icon=c.getChildAt(0);LinearLayout words=fill(c);words.setPadding(d(10),0,d(4),0);
+-    TextView name=fitTitle(words,AppDirectory.NAMES[i],0);
+-    TextView dev=label(words,"FK Game",13,SUB,false,0);dev.setPadding(0,d(3),0,0);
++    LinearLayout c=card(p,-2,4);c.setMinimumHeight(d(104));c.setGravity(Gravity.CENTER_VERTICAL);c.setOrientation(LinearLayout.HORIZONTAL);c.setPadding(d(7),d(6),d(8),d(6));
++    a.badge(c,i,80);View icon=c.getChildAt(0);LinearLayout words=fill(c);words.setPadding(d(8),0,d(3),0);
++    TextView name=fitTitle(words,AppDirectory.NAMES[i],0,18);
++    TextView dev=label(words,"FK Game",14,SUB,false,0);dev.setPadding(0,d(2),0,0);
+     int n=PackPlan.reportedTesters(h.t,AppDirectory.PACKAGES[i]);
+-    TextView award=label(words,"+20 "+"Nova",12,0xffc7b7ff,true,0);award.setPadding(0,d(3),0,0);
++    TextView award=label(words,"+20 "+"Nova",13,0xffc7b7ff,true,0);award.setPadding(0,d(2),0,0);
+     LinearLayout bottom=row();bottom.setGravity(Gravity.CENTER_VERTICAL|Gravity.END);
+-    TextView testers=word(q("Testçi:","Testers:")+"\n"+(n<0?"—":String.valueOf(n)),11,SUB,true);testers.setGravity(Gravity.CENTER);testers.setMaxLines(2);testers.setAutoSizeTextTypeUniformWithConfiguration(9,11,1,android.util.TypedValue.COMPLEX_UNIT_SP);testers.setContentDescription((n<0?q("Testçi: —","Testers: —"):q("Kayıtlı testçi: ","Recorded testers: ")+n));bottom.addView(testers,lp(44,40));
+-    TextView test=word(q("Test et","Test"),14,FG,true);test.setGravity(Gravity.CENTER);test.setMaxLines(2);test.setAutoSizeTextTypeUniformWithConfiguration(11,14,1,android.util.TypedValue.COMPLEX_UNIT_SP);test.setBackground(color(0xff252e35,11));bottom.addView(test,lp(65,57));c.addView(bottom,lp(109,57));
++    TextView testers=word(q("Testçi:","Testers:")+"\n"+(n<0?"—":String.valueOf(n)),12,SUB,true);testers.setGravity(Gravity.CENTER);testers.setMaxLines(2);testers.setAutoSizeTextTypeUniformWithConfiguration(10,12,1,android.util.TypedValue.COMPLEX_UNIT_SP);testers.setContentDescription((n<0?q("Testçi: —","Testers: —"):q("Kayıtlı testçi: ","Recorded testers: ")+n));bottom.addView(testers,lp(44,40));
++    TextView test=word(q("Test et","Test"),15,FG,true);test.setGravity(Gravity.CENTER);test.setMaxLines(2);test.setAutoSizeTextTypeUniformWithConfiguration(12,15,1,android.util.TypedValue.COMPLEX_UNIT_SP);test.setBackground(color(0xff252e35,11));bottom.addView(test,lp(66,61));c.addView(bottom,lp(110,61));
+     click(c,q("Uygulama ayrıntıları · ","App details · ")+AppDirectory.NAMES[i],()->a.appDetail(i));
+     click(test,q("Test et · ","Test · ")+AppDirectory.NAMES[i],()->a.testAppFromHome(i));
+     return new HomeCardFit(c,icon,bottom,test);
+--- a/app/build.gradle
++++ b/app/build.gradle
+@@ -6,8 +6,8 @@
+         applicationId "com.fatihkoc.testersqajournal.testbuild"
+         minSdk 26
+         targetSdk 36
+-        versionCode 29
+-        versionName "1.4.6-test"
++        versionCode 30
++        versionName "1.4.7-test"
+     }
+     sourceSets { main { manifest.srcFile "../AndroidManifest.xml"; java.srcDirs=["../src", "src/main/java"]; res.srcDirs=["../res"] } }
+     buildTypes { release { minifyEnabled false; shrinkResources false } }
