@@ -49,7 +49,23 @@ def pick(filename):
   if opts:
    n=opts[0];x,y,z,w=map(int,re.findall(r'\d+',n.get('bounds')));shell('input','tap',str((x+z)//2),str((y+w)//2));time.sleep(.6)
    tap('Downloads');time.sleep(.8)
- tap(filename);time.sleep(1.2)
+ for attempt in range(3):
+  root=dump(); parents={child:parent for parent in root.iter() for child in parent}
+  for node in root.iter('node'):
+   if node.get('text')==filename:
+    print('file row',node.attrib,flush=True)
+    target=node
+    while target in parents and target.get('clickable')!='true':target=parents[target]
+    print('file clickable row',target.attrib,flush=True)
+    x,y,z,w=map(int,re.findall(r'\d+',target.get('bounds')));shell('input','tap',str((x+z)//2),str((y+w)//2));time.sleep(1.5)
+    break
+  current=dump(); labels=[n.get('text') or n.get('content-desc') for n in current.iter('node') if n.get('text') or n.get('content-desc')]
+  print('after file selection',labels[:18],flush=True)
+  if any(n in labels for n in ['Test raporu · gerçek veri değil','Geçersiz rapor','Özel raporu kaydet?']):return
+  for label in ('Open','OPEN','Select','SELECT'):
+   if label in labels:tap(label,False);time.sleep(1.5);return
+  if filename not in labels:return
+ raise AssertionError('Document picker did not select file '+filename)
 shell('cmd','connectivity','airplane-mode','enable');shell('svc','wifi','disable');shell('svc','data','disable');shell('input','keyevent','KEYCODE_WAKEUP');shell('wm','dismiss-keyguard');shell('input','keyevent','82');shell('am','force-stop','com.google.android.apps.nexuslauncher');shell('wm','size','1080x2400');shell('wm','density','420')
 print(shell('locksettings','set-pin','1234'),flush=True);time.sleep(3);shell('input','keyevent','KEYCODE_WAKEUP');shell('wm','dismiss-keyguard')
 adb('install','downloads/FK-Play-Panel-Test-1.0.0.apk');start();auth();expect('ÇEVRİMDIŞI · SON İÇE AKTARILAN KAYIT');expect('Son veri: —');shot('02-empty-dashboard')
