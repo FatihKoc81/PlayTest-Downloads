@@ -116,20 +116,33 @@ def capture(label,allow):
  print(label,'panel background count',colors.get((7,17,30),0),'colors',len(counts),flush=True)
  if allow:assert colors.get((7,17,30),0)>2000 and len(counts)>150, 'Dashboard capture unexpectedly black'
  else:assert colors.get((7,17,30),0)<20 and len(counts)<10, 'Protected capture leaked content'
+def google_button_check(desc,proof):
+ node=locate(desc,True);assert node.get('text')=='Google ile giriş yap',(desc,node.attrib)
+ x,y,z,w=bounds(node);assert w-y>=132 and z-x>=360,(desc,bounds(node))
+ raw=adb('exec-out','screencap','-p');f=D/(proof+'.png');f.write_bytes(raw);im=Image.open(f).convert('RGB')
+ crop=im.crop((x,y,z,w));pix=list(crop.getdata());white=sum(r>240 and g>240 and b>240 for r,g,b in pix)
+ # A genuine white pill contains the four-color Google mark and dark readable label.
+ assert white/len(pix)>0.5,(desc,white,len(pix))
+ mark=im.crop((x,y,min(z,x+150),w));colors=list(mark.getdata())
+ assert any(r>150 and g<130 and b<150 for r,g,b in colors),'red mark absent'
+ assert any(b>130 and r<145 and g<205 for r,g,b in colors),'blue mark absent'
+ assert any(g>100 and g>r*1.15 and g>b*1.12 for r,g,b in colors),'green mark absent'
+ assert any(r>170 and g>130 and b<140 for r,g,b in colors),'yellow mark absent'
+ print('Official Google button and contrast verified:',desc,bounds(node),flush=True)
 shell('cmd','connectivity','airplane-mode','enable');shell('svc','wifi','disable');shell('svc','data','disable')
 shell('input','keyevent','KEYCODE_WAKEUP');shell('wm','dismiss-keyguard');shell('input','keyevent','82');shell('am','force-stop','com.google.android.apps.nexuslauncher')
 shell('wm','size','1080x2400');shell('wm','density','480')
 print(shell('locksettings','set-pin','1234'),flush=True);time.sleep(3);shell('input','keyevent','KEYCODE_WAKEUP');shell('wm','dismiss-keyguard')
 adb('install','fixture-v113.apk')
-adb('install','downloads/FK-Play-Panel-Test-1.1.5.apk');start();auth();open_fixture('owner');expect('Özel raporu kaydet?');tap('KAYDET');expect('FIREBASE BAĞLI DEĞİL · PLAY KAYDI AYRI',False);overview_first_view({name:['—','—','—'] for name in APPS},mode="qa");before=package_info()
-adb('install','-r','downloads/FK-Play-Panel-Test-1.1.6.apk');assert package_info()==before,'Upgrade changed UID/install time'
-start();auth();expect('FIREBASE BAĞLI DEĞİL · PLAY KAYDI AYRI',False);expect('3/8 Play kaydı',False);overview_first_view({name:['—','—','—'] for name in APPS},mode="play");expect('Testçi 2',False);capture('01-v116-play-overview-offline',True)
-tap('QA test ölçümü',False);overview_first_view({name:['—','—','—'] for name in APPS},mode="qa");capture('02-v116-qa-separate',True)
+adb('install','downloads/FK-Play-Panel-Test-1.1.6.apk');start();auth();open_fixture('owner');expect('Özel raporu kaydet?');tap('KAYDET');expect('FIREBASE BAĞLI DEĞİL · PLAY KAYDI AYRI',False);overview_first_view({name:['—','—','—'] for name in APPS},mode="play");before=package_info()
+adb('install','-r','downloads/FK-Play-Panel-Test-1.1.7.apk');assert package_info()==before,'Upgrade changed UID/install time'
+start();auth();expect('FIREBASE BAĞLI DEĞİL · PLAY KAYDI AYRI',False);expect('3/8 Play kaydı',False);overview_first_view({name:['—','—','—'] for name in APPS},mode="play");expect('Testçi 2',False);capture('01-v117-play-overview-offline',True)
+tap('QA test ölçümü',False);overview_first_view({name:['—','—','—'] for name in APPS},mode="qa");capture('02-v117-qa-separate',True)
 tap('ARENA ayrıntı',False);expect('Play · gerçek izinli kurulum ölçümü');expect('Firebase QA · izinli kurulumlar');expect_under('Toplam ilk kez edinen kullanıcı','7');nav('Özet')
-tap('Play ölçümü',False);tap('Play sahibi Google ile bağlan');expect('Özel Play sahibi girişi',False);assert secure_window(),'Private Play owner dialog must be protected'
+tap('Play ölçümü',False);google_button_check('Play sahibi Google ile bağlan','05-play-official-google-button');tap('Play sahibi Google ile bağlan');expect('Özel Play sahibi girişi',False);assert secure_window(),'Private Play owner dialog must be protected'
 tap('Google ile devam et',False);expect('Özel Play sahibi girişi',False);tap('VAZGEÇ',False)
-nav('Ayarlar');expect('Play canlı ölçüm bağlantısı');expect('QA Firebase bağlantısı');tap('Google ile bağlan');expect('Özel Google sahibi girişi',False);assert secure_window(),'QA owner dialog must stay protected'
+nav('Ayarlar');expect('Play canlı ölçüm bağlantısı');expect('QA Firebase bağlantısı');google_button_check('Google ile bağlan','06-qa-official-google-button');tap('Google ile bağlan');expect('Özel Google sahibi girişi',False);assert secure_window(),'QA owner dialog must stay protected'
 tap('Google ile devam et',False);expect('Özel Google sahibi girişi',False);tap('VAZGEÇ',False)
 nav('Ayarlar');tap('Kilitle');expect('KİLİTLİ · ÖZEL SAHİP VERİSİ',False);overview_first_view({name:['—','—','—'] for name in APPS},mode="play");capture('03-locked-capture-protected',False)
 tap('Kilidi aç',False);auth();overview_first_view({name:['—','—','—'] for name in APPS},mode="play");capture('04-owner-reunlock-visible',True)
-print('PASS exact v115-to-v116 upgrade: private report retained, separate Play/QA rows, no fake data, owner dialogs secure, invalid input rejected, lock preserved; real Google/Integrity not impersonated')
+print('PASS exact v116-to-v117 upgrade: private report retained, separate Play/QA rows, no fake data, owner dialogs secure, invalid input rejected, lock preserved; real Google/Integrity not impersonated')

@@ -1,8 +1,8 @@
-name: Verify and publish FK Play Panel 1.1.6
+name: Verify and publish FK Play Panel 1.1.7
 on:
   push:
-    branches: [candidate/fk-play-panel-v116-native]
-    paths: ['.github/workflows/publish-fk-play-panel-v116.yml']
+    branches: [candidate/fk-play-panel-v117-native]
+    paths: ['.github/workflows/publish-fk-play-panel-v117.yml']
 permissions:
   contents: read
 jobs:
@@ -15,13 +15,13 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p downloads
-          cat apk-chunks/* > downloads/FK-Play-Panel-Test-1.1.6.apk
+          cat apk-chunks/* > downloads/FK-Play-Panel-Test-1.1.7.apk
+          echo '4a1d250ad8a6d0d2395af3153e7034c69c4fbdff3e635067702a20e2f0c46b95  downloads/FK-Play-Panel-Test-1.1.7.apk' | sha256sum -c
+          test "$(wc -c < downloads/FK-Play-Panel-Test-1.1.7.apk)" -eq 3865649
+          unzip -l downloads/FK-Play-Panel-Test-1.1.7.apk | grep -F 'assets/fk-owner-google-services.json'
+          unzip -l downloads/FK-Play-Panel-Test-1.1.7.apk | grep -F 'assets/fk-prod-owner-google-services.json'
+          curl -fL --retry 3 --retry-delay 2 --max-time 120 https://github.com/FatihKoc81/PlayTest-Downloads/releases/download/fk-play-panel-v116/FK-Play-Panel-Test-1.1.6.apk -o downloads/FK-Play-Panel-Test-1.1.6.apk
           echo '7308784fa097e0fcc409534593e4df827832aede7fd61d5a98bad036403514f2  downloads/FK-Play-Panel-Test-1.1.6.apk' | sha256sum -c
-          test "$(wc -c < downloads/FK-Play-Panel-Test-1.1.6.apk)" -eq 3779465
-          unzip -l downloads/FK-Play-Panel-Test-1.1.6.apk | grep -F 'assets/fk-owner-google-services.json'
-          unzip -l downloads/FK-Play-Panel-Test-1.1.6.apk | grep -F 'assets/fk-prod-owner-google-services.json'
-          curl -fL --retry 3 --retry-delay 2 --max-time 120 https://github.com/FatihKoc81/PlayTest-Downloads/releases/download/fk-play-panel-v115/FK-Play-Panel-Test-1.1.5.apk -o downloads/FK-Play-Panel-Test-1.1.5.apk
-          echo '89aaba6b4610cfdf2a1bf87d8c42ea7a662fe4b1339d4bcb46c760bec0b8316f  downloads/FK-Play-Panel-Test-1.1.5.apk' | sha256sum -c
           echo 'e59b3ea1b6035bbf0ba314ffac2be43fa1f283b837196d968449a0347285b8d4  fixture-v113.apk' | sha256sum -c
           python3 -c 'import PIL' || python3 -m pip install pillow
       - name: Enable KVM for disposable emulation
@@ -43,7 +43,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: fk-panel-v116-native-proof
+          name: fk-panel-v117-native-proof
           path: panel-native/*.png
           retention-days: 7
   release:
@@ -59,15 +59,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          apk=FK-Play-Panel-Test-1.1.6.apk
+          apk=FK-Play-Panel-Test-1.1.7.apk
           cat apk-chunks/* > "$apk"
-          digest=7308784fa097e0fcc409534593e4df827832aede7fd61d5a98bad036403514f2
+          digest=4a1d250ad8a6d0d2395af3153e7034c69c4fbdff3e635067702a20e2f0c46b95
           echo "$digest  $apk" | sha256sum -c
-          test "$(wc -c < "$apk")" -eq 3779465
-          ! gh release view fk-play-panel-v116
-          gh release create fk-play-panel-v116 "$apk" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title 'FK Play Panel 1.1.6 Test' --notes 'Original Test signer dual QA/Play dashboard. Actual Play measurements require real approved owner Google/Play Integrity attestation and private UID marker. Collection disabled pending verified activation. No personal statistics/admin credentials. Native synthetic upgrade and UI test only. No Google Play submission.' --prerelease --latest=false
-          url="https://github.com/$GITHUB_REPOSITORY/releases/download/fk-play-panel-v116/FK-Play-Panel-Test-1.1.6.apk"
+          test "$(wc -c < "$apk")" -eq 3865649
+          ! gh release view fk-play-panel-v117
+          gh release create fk-play-panel-v117 "$apk" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title 'FK Play Panel 1.1.7 Test' --notes 'Official Google sign-in branding and original Test signer upgrade, separate QA/Play owner sessions and private local reports preserved. Actual production metrics require verified owner Google/Integrity and server collection activation; native synthetic upgrade and visual checks, no Play submission.' --prerelease --latest=false
+          url="https://github.com/$GITHUB_REPOSITORY/releases/download/fk-play-panel-v117/FK-Play-Panel-Test-1.1.7.apk"
           curl -fL --retry 3 --retry-delay 2 --max-time 120 "$url" -o /tmp/exact-release.apk
-          test "$(wc -c < /tmp/exact-release.apk)" -eq 3779465
+          test "$(wc -c < /tmp/exact-release.apk)" -eq 3865649
           echo "$digest  /tmp/exact-release.apk" | sha256sum -c
-          gh release view fk-play-panel-v116 --repo "$GITHUB_REPOSITORY" --json isDraft,isPrerelease,assets --jq '{isDraft,isPrerelease,assets:[.assets[]|{name,size,url}]}'
+          gh release view fk-play-panel-v117 --repo "$GITHUB_REPOSITORY" --json isDraft,isPrerelease,assets --jq '{isDraft,isPrerelease,assets:[.assets[]|{name,size,url}]}'
