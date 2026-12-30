@@ -1,2 +1,2 @@
-# Native Test Pro+ validation
-Exact publicly intended signed test APK delta. Local emulator fixture only; no owner account, service keys, or Play changes.
+# Exact Test Pro+ 1.4.2 release transfer
+Native CI 52822353419 passed. Only publicly intended signed Test APK; no private keys or Play release.
