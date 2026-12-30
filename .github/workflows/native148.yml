@@ -6,6 +6,10 @@ permissions:
   contents: read
 jobs:
   native:
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [preview, full]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -22,6 +26,8 @@ jobs:
           set -euo pipefail
           curl -fsSL --retry 2 'https://github.com/FatihKoc81/PlayTest-Downloads/releases/download/test-pro-plus-v147/Test-Pro-Plus-Test-1.4.7.apk' -o old.apk
           echo '46612160dfb18b4ffb25f96f3e8a3455cfebd44234f45cf2c41d062c1a35d761  old.apk' | sha256sum -c -
+          curl -fsSL --retry 2 'https://github.com/FatihKoc81/PlayTest-Downloads/releases/download/test-pro-plus-v139/Test-Pro-Plus-Test-1.3.9.apk' -o old139.apk
+          echo '3f0bd8cd905bb017921c81bcb74a15b1582c51ba2ddea54db0433ef89a4e3775  old139.apk' | sha256sum -c -
           cat delta-part-* > delta.zst
           echo '06672b7b6237eb4490d0ec61a7a77cde2027cd78d7c456d5e7f3b390de39a27f  delta.zst' | sha256sum -c -
           zstd -q -d --patch-from=old.apk delta.zst -o new.apk
@@ -31,7 +37,7 @@ jobs:
           test -f "$ANDROID_HOME/platforms/android-36/android.jar" || "$sdk" 'platforms;android-36'
           test -x "$ANDROID_HOME/build-tools/36.0.0/aapt2" || "$sdk" 'build-tools;36.0.0'
           b="$ANDROID_HOME/build-tools/36.0.0"
-          for a in old.apk new.apk; do "$b/apksigner" verify --print-certs "$a" | grep -q 'Signer #1 certificate SHA-256 digest: 893a564557d72f0f186110e4ce4cd19503c4f31ae48377680563d64b9ce64c10'; done
+          for a in old139.apk old.apk new.apk; do "$b/apksigner" verify --print-certs "$a" | grep -q 'Signer #1 certificate SHA-256 digest: 893a564557d72f0f186110e4ce4cd19503c4f31ae48377680563d64b9ce64c10'; done
           "$b/aapt" dump badging new.apk | head -1 | grep -q "package: name='com.fatihkoc.testersqajournal.testbuild' versionCode='31'"
           mkdir fixture-src fixture-classes fixture-dex
           cat > fixture-src/AndroidManifest.xml <<'EOF'
@@ -67,11 +73,11 @@ jobs:
           profile: pixel_4
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: python3 -u native148.py
+          script: python3 -u native148.py ${{ matrix.mode == 'preview' && '--preview-only' || '' }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: native148-startup-preview-screens
+          name: native148-${{ matrix.mode }}-screens
           path: native148/
           if-no-files-found: ignore
           retention-days: 7

@@ -104,15 +104,17 @@ with zipfile.ZipFile('old.apk') as old,zipfile.ZipFile('new.apk') as new:
  for n in ('assets/testpro-google-services.json','assets/fk-presence-test.json'):
   assert new.read(n)==old.read(n)
 sh('cmd','connectivity','airplane-mode','enable');sh('svc','wifi','disable');sh('svc','data','disable');sh('input','keyevent','KEYCODE_WAKEUP');sh('wm','dismiss-keyguard');sh('input','keyevent','82');sh('am','force-stop','com.google.android.apps.nexuslauncher')
-display(480);adb('install','old.apk');launcher(True)
+display(480);adb('install','old139.apk');launcher(True)
 tap('Yerel kayıtlarımla devam et',True);tap('18 yaşındayım veya daha büyüğüm · Başla',True);confirm_home()
-tap('Uygulama seç');tap('ARENA');locate('Uygulamam · ARENA');oldinfo=info();assert oldinfo[2]=='30'
+tap('Uygulama seç');tap('ARENA');locate('Uygulamam · ARENA');adb('install','-r','old.apk');launcher(True);confirm_home();locate('Uygulamam · ARENA');oldinfo=info();assert oldinfo[2]=='30'
 tap('Test et · ARENA');locate('Günlük QA görevi');assert qa_seconds()==0
 launcher(True);locate('Günlük QA görevi');assert qa_seconds()==0;shot('old147-reproduced-wrong-start')
 print('REPRO 1.4.7 actual cold start with existing saved guided QA incorrectly opens QA view',flush=True)
 adb('install','-r','new.apk');launcher(True);confirm_home();assert info()[:2]==oldinfo[:2] and info()[2]=='31';locate('Uygulamam · ARENA')
 shot('new148-home-after-upgrade')
 for d,label in ((480,'360dp'),(400,'432dp')):preview(d,label)
+if '--preview-only' in sys.argv:
+ print('PREVIEW_ONLY completed, no release decision',flush=True);sys.exit(0)
 display(480);launcher();confirm_home()
 # Preserve the existing unfinished session; explicit app selection opens exactly the original target.
 tap('Test et · ARENA');locate('Günlük QA görevi');assert qa_seconds()==0
