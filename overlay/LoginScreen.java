@@ -31,16 +31,6 @@ final class LoginScreen {
         a.page.setBackgroundColor(WHITE);a.page.setPadding(0,0,0,u(8));a.page.setClipChildren(false);a.page.setClipToPadding(false);a.getWindow().setStatusBarColor(WHITE);a.getWindow().setNavigationBarColor(WHITE);
         body=a.vertical();body.setGravity(Gravity.CENTER_HORIZONTAL);body.setClipChildren(false);body.setClipToPadding(false);int width=Math.min(d(520),a.getResources().getDisplayMetrics().widthPixels-u(32));LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(width,-2);bp.gravity=Gravity.CENTER_HORIZONTAL;a.page.addView(body,bp);
     }
-    private class WaveView extends View{
-        final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);WaveView(){super(a);setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);}
-        @Override protected void onDraw(Canvas c){float w=getWidth(),h=getHeight();
-            Path l=new Path();l.moveTo(0,h*.18f);l.cubicTo(w*.13f,h*.12f,w*.22f,h*.57f,w*.40f,h*.71f);l.cubicTo(w*.50f,h*.80f,w*.52f,h*.74f,w*.60f,h*.61f);l.cubicTo(w*.50f,h*.91f,w*.37f,h*.97f,w*.22f,h*.72f);l.cubicTo(w*.10f,h*.52f,w*.04f,h*.46f,0,h*.49f);l.close();
-            p.setShader(new LinearGradient(0,0,w*.47f,h*.84f,new int[]{0xffc4aaff,0xffded1fc,0x16f3eafa},null,Shader.TileMode.CLAMP));c.drawPath(l,p);
-            Path l2=new Path();l2.moveTo(0,h*.29f);l2.cubicTo(w*.16f,h*.24f,w*.25f,h*.73f,w*.42f,h*.74f);l2.cubicTo(w*.29f,h*.82f,w*.11f,h*.45f,0,h*.49f);l2.close();p.setShader(new LinearGradient(0,h*.22f,w*.45f,h*.79f,0xffb39cf7,0x20e0d5ff,Shader.TileMode.CLAMP));c.drawPath(l2,p);
-            Path r=new Path();r.moveTo(w,h*.23f);r.cubicTo(w*.87f,h*.16f,w*.75f,h*.47f,w*.57f,h*.67f);r.cubicTo(w*.44f,h*.82f,w*.46f,h*.78f,w*.37f,h*.74f);r.cubicTo(w*.56f,h*.98f,w*.73f,h*.69f,w*.83f,h*.58f);r.cubicTo(w*.90f,h*.51f,w*.94f,h*.55f,w,h*.65f);r.close();p.setShader(new LinearGradient(w,0,w*.50f,h*.85f,new int[]{0xffbcf0fb,0xffd3f5fe,0x08edfaff},null,Shader.TileMode.CLAMP));c.drawPath(r,p);
-            Path r2=new Path();r2.moveTo(w,h*.55f);r2.cubicTo(w*.86f,h*.31f,w*.75f,h*.58f,w*.61f,h*.72f);r2.cubicTo(w*.78f,h*.65f,w*.90f,h*.47f,w,h*.70f);r2.close();p.setShader(new LinearGradient(w,h*.45f,w*.57f,h*.83f,0xffa5e8f9,0x08dcf7fb,Shader.TileMode.CLAMP));c.drawPath(r2,p);p.setShader(null);
-        }
-    }
     private class Glyph extends View{
         private final int k;private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);Glyph(int type){super(a);k=type;setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);}
         @Override protected void onDraw(Canvas c){c.save();c.translate(getWidth()/2f,getHeight()/2f);float s=getResources().getDisplayMetrics().density*scale;c.scale(s,s);p.setColor(0xff62577e);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(1.45f);p.setStrokeCap(Paint.Cap.ROUND);p.setStrokeJoin(Paint.Join.ROUND);
@@ -52,7 +42,7 @@ final class LoginScreen {
         }
     }
     private void logo(){
-        FrameLayout frame=new FrameLayout(a);frame.setClipChildren(false);int w=a.getResources().getDisplayMetrics().widthPixels;LinearLayout.LayoutParams fp=new LinearLayout.LayoutParams(w,u(145));fp.gravity=Gravity.CENTER_HORIZONTAL;body.addView(frame,fp);frame.addView(new WaveView(),new FrameLayout.LayoutParams(-1,-1));
+        FrameLayout frame=new FrameLayout(a);frame.setClipChildren(false);int w=a.getResources().getDisplayMetrics().widthPixels;LinearLayout.LayoutParams fp=new LinearLayout.LayoutParams(w,u(145));fp.gravity=Gravity.CENTER_HORIZONTAL;body.addView(frame,fp);
         ImageView icon=new ImageView(a);icon.setImageResource(R.drawable.owner_neon_icon);icon.setContentDescription("Test Pro+");icon.setBackground(bg(0xff14151f,24,0));icon.setClipToOutline(true);icon.setScaleType(ImageView.ScaleType.FIT_CENTER);icon.setElevation(u(7));FrameLayout.LayoutParams ip=new FrameLayout.LayoutParams(u(86),u(86),Gravity.TOP|Gravity.CENTER_HORIZONTAL);ip.topMargin=u(47);frame.addView(icon,ip);
     }
     private EditText edit(String hint,int type,int max){
