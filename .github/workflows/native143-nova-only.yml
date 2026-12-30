@@ -1,7 +1,7 @@
 name: Exact native Test Pro Plus 1.4.3 native Nova and guided regression
 on:
   push:
-    branches: [ci/testpro-143-nova-native]
+    branches: [ci/testpro-143-nova-native-fix]
 permissions:
   contents: read
 jobs:
@@ -69,11 +69,11 @@ jobs:
           profile: pixel_4
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: python3 -u native143.py
+          script: python3 -u native143-nova-only.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: native143-nova-screens
+          name: native143-nova-only-screens
           path: native143/
           if-no-files-found: ignore
           retention-days: 7

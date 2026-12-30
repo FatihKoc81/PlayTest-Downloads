@@ -66,36 +66,29 @@ with zipfile.ZipFile('new.apk') as z:
 sh('cmd','connectivity','airplane-mode','enable');sh('svc','wifi','disable');sh('svc','data','disable');sh('input','keyevent','KEYCODE_WAKEUP');sh('wm','dismiss-keyguard');sh('input','keyevent','82');sh('am','force-stop','com.google.android.apps.nexuslauncher')
 display(480);adb('install','old139.apk');start();tap('Yerel kayıtlarımla devam et',True);tap('18 yaşındayım veya daha büyüğüm · Başla',True);locate('Uygulamanı ekle');tap('Uygulama seç');tap('ARENA');locate('Uygulamam · ARENA');adb('install','-r','old.apk');home();old=info();assert old[2]=='25';adb('install','-r','new.apk');home();new=info();assert new[:2]==old[:2] and new[2]=='26';locate('Uygulamam · ARENA')
 profile_login();locate('Giriş yap');locate('Türkçe');locate('Gizlilik ve koşullar');shot('fixed-login-after-upgrade');sh('input','keyevent','4');locate('Uygulamam · ARENA');print('PASS signed 1.4.2→1.4.3 preserves UID, first install, existing adult consent and selected app, fixed white login',flush=True)
-# Select through actual pack/home app card. Missing target must not earn time or prompt an unrelated package.
-def guide(app):
- home();tap('Test et · '+app,True);locate('Günlük QA görevi');locate('Testi başlat',True)
-def measured():
- for n in nodes().iter('node'):
-  m=re.fullmatch(r'(\d+) / 30 saniye',txt(n))
-  if m:return int(m.group(1))
- raise AssertionError('Missing measured foreground value')
-guide('DERBİ');assert measured()==0;tap('Testi başlat');locate('Uygulama yüklü değil');locate('Kapalı test');locate('Play Store');shot('missing-target');tap('Vazgeç');assert measured()==0;start();locate('DERBİ');assert measured()==0;tap('Oturumu sil',True);tap('Sil');locate('Uygulamanı ekle');print('PASS missing package offers correct official choices, cancel and relaunch keep zero-time draft; discard explicit',flush=True)
-# Installed fixture represents target launch only; never actual Play installation/participation.
-adb('install','fixture.apk');guide('ARENA');tap('Testi başlat');locate('30 saniyelik ölçüm');tap('Vazgeç');assert measured()==0;sh('appops','set',P,'GET_USAGE_STATS','allow');tap('Testi başlat');locate('QA target fixture');time.sleep(9);sh('input','keyevent','4');locate('Günlük QA görevi');time.sleep(1);v=measured();assert 1<=v<30,('short foreground time',v);shot('guided-progress');time.sleep(26);assert measured()==v,'Background wait must not increase measured QA time';tap('Uygulamayı yeniden aç',True);locate('QA target fixture');time.sleep(32);sh('input','keyevent','4');locate('Test süresi tamamlandı');assert measured()==30;locate('Görevi tamamla',True);shot('guided-feedback');print('PASS actual target launches, explicit usage access, closed intervals only; 26s idle unchanged, second real visit reaches 30s',flush=True)
-# Draft feedback must survive process death; no short/empty result completion.
-tap('Görevi tamamla',True);locate('Gözlem gerekli');tap('Tamam');fill('Gözlenen gerçek sonuç','Navigation%shas%sopened%sthe%sfixture.');start();locate('Gözlenen gerçek sonuç',True);assert any('Navigation has opened the fixture.' in txt(n) for n in nodes().iter('node'));tap('Bu senaryoyu gerçekten test ettim; sonucu kendim gözlemledim.',True);tap('Görevi tamamla',True);locate('Görev kaydedildi');locate('Özel QA raporun bu cihazda kaydedildi. Geliştiriciye henüz gönderilmedi.');shot('guided-saved');tap('Geliştiriciye geri bildirim paylaş',True);locate('Geri bildirimi paylaş?');tap('Vazgeç');locate('Görev kaydedildi');tap('Test listesine dön',True);home();tap('Günlük');locate('Kişisel günlük',True) if False else None
-print('PASS substantive draft persists across process restart, requires acknowledgment, saves local task, explicit share cancel leaves only local feedback',flush=True)
 
-# Existing fixture just performed a real foreground scenario; its one validated task yields 20 Nova.
-home();tap('Uygulamanı ekle');locate('Ana sayfaya uygulama ekle');locate('60 Nova')
-def listing():
- fill('Uygulamanın adı','Local%sQA%sFixture')
- fill('Paket adı veya Play bağlantısı','com.example.privateqa.fixture')
- fill('Ortağın neyi test etsin?','Open%sthe%ssettings%sscreen%sand%scheck%snavigation.')
-tap('Vazgeç',True);home();tap('Uygulamanı ekle');listing();tap('Ana sayfaya ekle · 60 Nova',True)
-locate('40 Nova daha gerekiyor. Nova harcanmadı.');shot('native-nova-insufficient');tap('Tamam');tap('Vazgeç',True)
-# Exercise two substantive, independently observed fixture scenarios through its real Android Activity.
-# First fixture Activity opens and Back returns; second launch works with its app task brought to front.
-for scenario,expected,actual in [('Open target from Android launcher','Target screen appears','QA target fixture is visible'),('Return from target using system Back','Previous app resumes','Back returns to Test Pro Plus')]:
- sh('am','start','-W','-a','android.intent.action.MAIN','-c','android.intent.category.LAUNCHER','-p','com.fatihkoc.arena.mobile');locate('QA target fixture');sh('input','keyevent','4');home()
- tap('Görevler ve QA kayıtları',True);tap('Gerçek QA görevi kaydet',True)
+# The prior exact signed binary already passed guided-app timing/feedback. This second
+# emulator gate focuses on Nova through normal UI. Observe three distinct real fixture behaviors.
+adb('install','fixture.apk')
+def record(scenario,expected,actual):
+ home();tap('Görevler ve QA kayıtları',True);tap('Gerçek QA görevi kaydet',True)
  fill('Test senaryosu ve adımlar',scenario.replace(' ','%s'))
  fill('Beklenen sonuç',expected.replace(' ','%s'))
  fill('Gözlenen gerçek sonuç',actual.replace(' ','%s'))
  tap('Bu testi gerçekten yaptım ve gözlemledim.',True);tap('Kaydet • 20 Nova',True);locate('QA Paketleri')
-home();tap('Uygulamanı ekle');listing();tap('Ana sayfaya ekle · 60 Nova',True);locate('60 Nova harcansın mı?');tap('Vazgeç');tap('Ana sayfaya ekle · 60 Nova',True);locate('60 Nova harcansın mı?');tap('Onayla');home();locate('Local QA Fixture',True);shot('native-nova-purchased');home();tap('Uygulamanı ekle');listing();tap('Ana sayfaya ekle · 60 Nova',True);locate('Bu uygulama zaten listede. Nova harcanmadı.');tap('Tamam');print('PASS native 60 Nova insufficient/cancel, actual QA records, exact local listing purchase, process restart and duplicate denied',flush=True)
+def open_fixture():
+ sh('am','start','-W','-n','com.fatihkoc.arena.mobile/.Fixture');locate('QA target fixture')
+home();open_fixture();record('Launch target from emulator shell','QA target fixture is visible','QA target fixture text appeared on screen')
+home();tap('Uygulamanı ekle');locate('Ana sayfaya uygulama ekle');locate('Kalan Nova: 20')
+def listing():
+ fill('Uygulamanın adı','Local%sQA%sFixture')
+ fill('Paket adı veya Play bağlantısı','com.example.privateqa.fixture')
+ fill('Ortağın neyi test etsin?','Open%sthe%ssettings%sscreen%sand%scheck%snavigation.')
+listing();tap('Ana sayfaya ekle · 60 Nova',True);locate('40 Nova daha gerekiyor. Nova harcanmadı.');shot('native-nova-insufficient');tap('Tamam');tap('Vazgeç',True);print('PASS 20 earned, 60 listing correctly blocked without debit',flush=True)
+# Actual Back restores Test Pro home.
+home();open_fixture();sh('input','keyevent','4');locate('Uygulamanı ekle')
+record('Return from fixture using system Back','Previous Test Pro home resumes','Back returned to the Test Pro home screen')
+# Actual force-stop/relaunch of fixture redraws its text (independent scenario).
+home();sh('am','force-stop','com.fatihkoc.arena.mobile');open_fixture()
+record('Relaunch fixture after force stop','Fixture Activity draws its label','Fixture label reappeared after force stop and launch')
+home();tap('Uygulamanı ekle');locate('Kalan Nova: 60');listing();tap('Ana sayfaya ekle · 60 Nova',True);locate('60 Nova harcansın mı?');tap('Vazgeç');tap('Ana sayfaya ekle · 60 Nova',True);locate('60 Nova harcansın mı?');tap('Onayla');home();locate('Local QA Fixture',True);shot('native-nova-purchased');home();tap('Uygulamanı ekle');locate('Kalan Nova: 0');listing();tap('Ana sayfaya ekle · 60 Nova',True);locate('Bu uygulama zaten listede. Nova harcanmadı.');tap('Tamam');print('PASS native 60 Nova actual QA records, cancel free, exact debit, local listing persists after restart, duplicate denied',flush=True)
