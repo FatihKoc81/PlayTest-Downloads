@@ -1,0 +1,47 @@
+name: Build Test Pro Plus 1.4.0 unsigned auth and consented metrics candidate
+on:
+  push:
+    branches: [candidate/testpro-140-spaced-swipe-fixed]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - name: Verify isolated source and compile unsigned exact candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat source-part-* > source.zip
+          echo '34f0bd1ccb0d2862e862e1b51827d54d52cbbb6dcedec513a3950b1d9e85b46e  source.zip' | sha256sum -c -
+          mkdir code; unzip -q source.zip -d code
+          ! find code -iname '*google-services*' -o -iname '*presence-test.json' -o -iname '*.p12' -o -iname '*.jks' | grep .
+          cd code
+          cp ../overlay/LoginScreen.java src/LoginScreen.java
+          export ANDROID_HOME=/usr/local/lib/android/sdk
+          export ANDROID_SDK_ROOT="$ANDROID_HOME"
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          test -f "$ANDROID_HOME/platforms/android-36/android.jar" || "$sdk" 'platforms;android-36'
+          test -x "$ANDROID_HOME/build-tools/36.0.0/aapt" || "$sdk" 'build-tools;36.0.0'
+          gradle --no-daemon assembleRelease
+          apk=app/build/outputs/apk/release/app-release-unsigned.apk
+          test -f "$apk"
+          ! unzip -l "$apk" | grep -E '(testpro-google-services|fk-presence-test).json'
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" | head -4
+          sha256sum "$apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: test-pro-plus-140-spaced-swipe-fixed-unsigned
+          path: code/app/build/outputs/apk/release/app-release-unsigned.apk
+          retention-days: 7
