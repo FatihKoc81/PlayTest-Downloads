@@ -1,4 +1,4 @@
-import io, subprocess, time, pathlib, re, unicodedata
+import io, subprocess, time, pathlib, re, unicodedata, xml.etree.ElementTree as ET, csv
 from PIL import Image, ImageChops, ImageStat
 P='com.fkgame.quarryworks.test'
 out=pathlib.Path('evidence');out.mkdir(exist_ok=True)
@@ -24,13 +24,52 @@ def visual(im):
     assert im.width>im.height and im.width/im.height>1.85, f'not landscape {im.size}'
     small=im.resize((96,54))
     assert sum(ImageStat.Stat(small).stddev)/3>12, 'blank screenshot'
+def dismiss_visible_immersive_tutorial(im):
+    # Disposable emulator only: explicitly click the visible first-run SystemUI
+    # tutorial acknowledgment. Never alter real user settings or bypass permission.
+    try:
+        text=ocr(im)
+    except subprocess.TimeoutExpired:
+        return False
+    if 'VIEWING' not in text or not ('FULL' in text or 'TO EXIT' in text):
+        return False
+    im.save(out/'android-system-immersive-tutorial.png')
+    try:
+        adb('shell','uiautomator','dump','/sdcard/quarry-fixture-window.xml')
+        xml=adb('shell','cat','/sdcard/quarry-fixture-window.xml').decode(errors='ignore')
+        for n in ET.fromstring(xml).iter('node'):
+            label=normalized(n.get('text','')+' '+n.get('content-desc','')).strip()
+            package=n.get('package','')
+            if package=='com.android.systemui' and (label in ['GOT IT','OK','CONTINUE'] or 'GOT IT' in label):
+                coords=list(map(int,re.findall(r'\d+',n.get('bounds',''))))
+                if len(coords)==4:
+                    adb('shell','input','tap',(coords[0]+coords[2])//2,(coords[1]+coords[3])//2)
+                    print('Dismissed actual visible Android SystemUI tutorial:',label,flush=True)
+                    return True
+    except (subprocess.CalledProcessError,ET.ParseError):
+        pass
+    # Accessibility overlay can be absent from dump; use its actual visible OCR box.
+    image=out/'android-system-immersive-tutorial.png'
+    rows=list(csv.DictReader(io.StringIO(subprocess.check_output(['tesseract',str(image),'stdout','-l','eng','--psm','11','tsv'],stderr=subprocess.DEVNULL,timeout=18).decode(errors='ignore')),delimiter='\t'))
+    for i,row in enumerate(rows):
+        if normalized(row.get('text','')).strip()!='GOT':continue
+        for n in rows[i+1:i+4]:
+            if normalized(n.get('text','')).strip()=='IT' and n.get('line_num')==row.get('line_num') and n.get('block_num')==row.get('block_num'):
+                x1,y1=int(row['left']),int(row['top'])
+                x2,y2=int(n['left'])+int(n['width']),int(n['top'])+int(n['height'])
+                adb('shell','input','tap',(x1+x2)//2,(y1+y2)//2)
+                print('Dismissed on-screen Android fullscreen GOT IT OCR button',flush=True)
+                return True
+    return False
 def wait_home():
     adb('shell','am','force-stop',P)
     adb('shell','monkey','-p',P,'1')
     for n in range(12):
         time.sleep(2)
-        im=shot()
+        im=shot("launcher-latest.png")
         if im.width<im.height:continue
+        if dismiss_visible_immersive_tutorial(im):
+            time.sleep(1.0);continue
         try:
             text=ocr(im,(0,0,im.width//2,im.height))
         except subprocess.TimeoutExpired:continue
@@ -63,7 +102,7 @@ for name,wanted,x,y,cx,cy,mx,my in modes:
     tap(home,x,y)
     im=None
     for _ in range(10):
-        time.sleep(1.5);frame=shot()
+        time.sleep(1.5);frame=shot('mode-latest.png')
         try:
             t=ocr(frame,(0,0,frame.width//2,int(frame.height*.23)))
         except subprocess.TimeoutExpired:continue
@@ -83,4 +122,6 @@ for name,wanted,x,y,cx,cy,mx,my in modes:
 logs=adb('logcat','-d','-s','godot').decode(errors='replace');(out/'godot.log').write_text(logs)
 assert not re.search(r'SCRIPT ERROR|Parse Error|Failed to load script',logs),logs[-2000:]
 (out/'ocr-current.png').unlink(missing_ok=True)
+(out/'launcher-latest.png').unlink(missing_ok=True)
+(out/'mode-latest.png').unlink(missing_ok=True)
 print('ALL NINE ACTUAL ANDROID MODES PASS',flush=True)
