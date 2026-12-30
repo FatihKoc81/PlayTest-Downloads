@@ -73,7 +73,10 @@ def overview_first_view(expected=None):
 
 def package_info():
  d=shell('dumpsys','package',P)
- return {k:re.search(r'\b'+k+r'=([^\n]+)',d).group(1).strip() for k in ('userId','firstInstallTime')}
+ uid=re.search(r'\b(?:userId|appId)=([0-9]+)',d)
+ assert uid,'Package UID missing'
+ stamp=re.search(r'\bfirstInstallTime=([^\n]+)',d)
+ return (uid.group(1),stamp.group(1).strip() if stamp else None)
 def expect_under(title,value):
  locate(title);root=dump();parents={child:parent for parent in root.iter() for child in parent}
  for n in root.iter('node'):
