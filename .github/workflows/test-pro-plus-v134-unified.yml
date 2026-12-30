@@ -1,0 +1,62 @@
+name: Verify and publish unified Test Pro+ version 1.3.4
+on:
+  push:
+    branches: [candidate/test-pro-plus-v134-unified]
+    paths: ['downloads/Test-Pro-Plus-Test-1.3.4.apk','qa/test-pro-plus-v134-unified.py','.github/workflows/test-pro-plus-v134-unified.yml']
+permissions:
+  contents: write
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: android-actions/setup-android@v3
+        with: {packages: 'platform-tools platforms;android-36 build-tools;36.0.0'}
+      - name: Verify exact prior APK and new matching package certificate and unified build
+        run: |
+          set -euo pipefail
+          BT="$ANDROID_HOME/build-tools/36.0.0"
+          curl -fsSL --retry 2 https://github.com/FatihKoc81/PlayTest-Downloads/releases/download/test-pro-plus-v121/Test-Pro-Plus-Test-1.2.1.apk -o old.apk
+          echo 'e9137c4b906bef978d59ba4e8e10873cbf63425fa3085f2f90455018f21a6a73  old.apk' | sha256sum -c
+          echo '834bf27c866aabf81a8933348af57fc2a272fb1a925f84ea449372130cbd0241  downloads/Test-Pro-Plus-Test-1.3.4.apk' | sha256sum -c
+          test "$(stat -c%s downloads/Test-Pro-Plus-Test-1.3.4.apk)" = 393730
+          for a in old.apk downloads/Test-Pro-Plus-Test-1.3.4.apk; do
+            "$BT/apksigner" verify --verbose --print-certs "$a" | tee cert.log
+            grep -F '893a564557d72f0f186110e4ce4cd19503c4f31ae48377680563d64b9ce64c10' cert.log
+          done
+          "$BT/aapt2" dump badging downloads/Test-Pro-Plus-Test-1.3.4.apk | tee manifest.log
+          grep -F "package: name='com.fatihkoc.testersqajournal.testbuild' versionCode='16' versionName='1.3.4-test'" manifest.log
+          ! grep -E 'QUERY_ALL_PACKAGES|READ_MEDIA|READ_EXTERNAL_STORAGE|BIND_ACCESSIBILITY' manifest.log
+      - name: Enable KVM
+        run: |
+          sudo mkdir -p /etc/udev/rules.d
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        env:
+          CATALOG_APK: downloads/Test-Pro-Plus-Test-1.3.4.apk
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_4
+          disable-animations: true
+          script: python3 qa/test-pro-plus-v134-unified.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: unified-134-native-evidence
+          path: owner-native/
+      - name: Publish unified stable 1.3.4 after native PASS
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          APK=downloads/Test-Pro-Plus-Test-1.3.4.apk
+          TAG=test-pro-plus-v134
+          gh release create "$TAG" "$APK" --target "$GITHUB_SHA" --prerelease --title 'Test Pro+ 1.3.4 - unified stable Test' --notes 'Upgrades existing stable 1.2.1 testbuild with same signature. New purple dashboard, eight applications, FK Game, personal QA and voluntary peer or group QA. Local records retained. Existing separate teamtest/fusiontest records remain separate. No Play changes.'
+          curl -fLsS --retry 3 "https://github.com/FatihKoc81/PlayTest-Downloads/releases/download/$TAG/Test-Pro-Plus-Test-1.3.4.apk" -o remote.apk
+          test "$(stat -c%s remote.apk)" = 393730
+          echo '834bf27c866aabf81a8933348af57fc2a272fb1a925f84ea449372130cbd0241  remote.apk' | sha256sum -c
