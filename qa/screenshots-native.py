@@ -30,7 +30,7 @@ def auth():
   root=dump()
   texts=[n.get('text') or n.get('content-desc') for n in root.iter('node') if n.get('text') or n.get('content-desc')]
   print('auth stage',attempt,texts[:10],flush=True)
-  if any(t in ('ÇEVRİMDIŞI · SON YEREL KAYIT','ÇEVRİMDIŞI · SON İÇE AKTARILAN KAYIT','TEST VERİSİ · GERÇEK KULLANICI SAYISI DEĞİL','Test raporu · gerçek veri değil','Geçersiz rapor') for t in texts):return
+  if any(t in ('ÇEVRİMDIŞI · SON YEREL KAYIT','ÇEVRİMDIŞI · SON İÇE AKTARILAN KAYIT','TEST VERİSİ · GERÇEK KULLANICI SAYISI DEĞİL','Test raporu · gerçek veri değil','Özel raporu kaydet?','Geçersiz rapor') for t in texts):return
   if 'KİLİTLİ · ÖZEL SAHİP VERİSİ' in texts:tap('Kilidi aç');continue
   for label in ['Use PIN','Enter PIN','Use device credential']:
    if label in texts:tap(label,False);break
@@ -38,16 +38,16 @@ def auth():
   shell('input','keyevent','8','9','10','11','66');time.sleep(3)
   if attempt==2:
    focused=shell('dumpsys','window');print('focus', '\n'.join(x for x in focused.splitlines() if 'mCurrentFocus' in x or 'mFocusedApp' in x),flush=True)
- if any(visible(v) for v in ['ÇEVRİMDIŞI · SON YEREL KAYIT','ÇEVRİMDIŞI · SON İÇE AKTARILAN KAYIT','TEST VERİSİ · GERÇEK KULLANICI SAYISI DEĞİL','Test raporu · gerçek veri değil','Geçersiz rapor']):return
+ if any(visible(v) for v in ['ÇEVRİMDIŞI · SON YEREL KAYIT','ÇEVRİMDIŞI · SON İÇE AKTARILAN KAYIT','TEST VERİSİ · GERÇEK KULLANICI SAYISI DEĞİL','Test raporu · gerçek veri değil','Özel raporu kaydet?','Geçersiz rapor']):return
  print(shell('dumpsys','activity','activities')[-5000:],flush=True)
  raise AssertionError('Actual device credential did not unlock dashboard')
 def visible(v):return any(v in (n.get('text'),n.get('content-desc')) for n in dump().iter('node'))
 def open_fixture(mode):
  shell('am','force-stop','com.example.fkpanelfixture');shell('am','force-stop',P);print(shell('am','start','-W','-n','com.example.fkpanelfixture/.Fixture','--es','mode',mode),flush=True);time.sleep(2)
  for _ in range(3):
-  if visible('Test raporu · gerçek veri değil') or visible('Geçersiz rapor'):return
+  if visible('Test raporu · gerçek veri değil') or visible('Özel raporu kaydet?') or visible('Geçersiz rapor'):return
   auth();time.sleep(.7)
-  if visible('Test raporu · gerçek veri değil') or visible('Geçersiz rapor'):return
+  if visible('Test raporu · gerçek veri değil') or visible('Özel raporu kaydet?') or visible('Geçersiz rapor'):return
  raise AssertionError('Actual granted file URI review unavailable')
 APPS=['ARENA','DERBİ','F-SPEED','RESET NIGHT','World of Empires','APEX','F TV','Test Pro+']
 def bounds(node):return tuple(map(int,re.findall(r'\d+',node.get('bounds',''))))
@@ -92,30 +92,25 @@ def nav(v):
     candidates=[n for n in dump().iter('node') if n.get('clickable')=='true' and n.get('content-desc')==v and n.get('class')!='android.widget.Button']
     assert len(candidates)==1,'ambiguous nav '+v
     x,y,z,w=bounds(candidates[0]);shell('input','tap',str((x+z)//2),str((y+w)//2));time.sleep(.6)
+from PIL import Image
+# Owner-mode schema is tested with fabricated numbers on an isolated offline emulator only.
+def capture(label,allow):
+ p=D/(label+'.png');p.write_bytes(adb('exec-out','screencap','-p'));im=Image.open(p).convert('RGB');w,h=im.size
+ interior=im.crop((int(w*.08),int(h*.16),int(w*.92),int(h*.77)))
+ counts=interior.getcolors(interior.width*interior.height);colors={rgb:n for n,rgb in counts};
+ print(label,'panel background count',colors.get((7,17,30),0),'colors',len(counts),flush=True)
+ if allow:assert colors.get((7,17,30),0)>2000 and len(counts)>150, 'Dashboard capture unexpectedly black'
+ else:assert colors.get((7,17,30),0)<20 and len(counts)<10, 'Protected capture leaked content'
 shell('cmd','connectivity','airplane-mode','enable');shell('svc','wifi','disable');shell('svc','data','disable')
 shell('input','keyevent','KEYCODE_WAKEUP');shell('wm','dismiss-keyguard');shell('input','keyevent','82');shell('am','force-stop','com.google.android.apps.nexuslauncher')
 shell('wm','size','1080x2400');shell('wm','density','480')
 print(shell('locksettings','set-pin','1234'),flush=True);time.sleep(3);shell('input','keyevent','KEYCODE_WAKEUP');shell('wm','dismiss-keyguard')
-adb('install','fixture.apk')
-# User has v1.0.0: actual same-signer replacement, no app uninstall or data clearing.
-adb('install','downloads/FK-Play-Panel-Test-1.1.1.apk');start();auth();open_fixture('valid');tap('KAYDET')
-expect('TEST VERİSİ · GERÇEK KULLANICI SAYISI DEĞİL');before=package_info()
-adb('install','-r','downloads/FK-Play-Panel-Test-1.1.2.apk');assert package_info()==before,'Upgrade changed UID/install time'
-start();auth();expect('TEST VERİSİ · GERÇEK KULLANICI SAYISI DEĞİL',False);expect('3/8 veri kaydı',False)
-assert not visible('Bağlantı ekle') and not visible('Canlı ölçüm sunucusu')
-# No scroll before first viewport assertions; one dump covers every application and column.
-overview_first_view({'ARENA':['—','—','7'],**{name:['—','—','—'] for name in APPS if name!='ARENA'}});expect('Testçi 17+',False);expect('Testçi 2',False);shot('01-all-eight-360dp')
-# Last row is visible and truly tappable without scrolling.
-tap('Test Pro+ ayrıntı',False);expect('Test Pro+',False);expect_under('Kesin kayıtlı testçi','—');expect_under('Doğrulanmış en az testçi','17+');nav('Özet')
-overview_first_view({'ARENA':['—','—','7']})
-open_fixture('today');tap('KAYDET');expect('TEST VERİSİ · GERÇEK KULLANICI SAYISI DEĞİL',False);overview_first_view({'ARENA':['—','—','7']});assert not visible('99')
-# Existing authenticated HTTPS configuration unchanged, stays at settings bottom.
-nav('Ayarlar');expect('Canlı ölçüm sunucusu');expect('Canlı bağlantı yok');shot('02-settings-bottom');nav('Özet')
-shell('wm','density','400');time.sleep(2);start();auth();expect('3/8 veri kaydı',False)
-overview_first_view({'ARENA':['—','—','7'],**{name:['—','—','—'] for name in APPS if name!='ARENA'}});shot('03-all-eight-432dp')
-assert not visible('Bağlantı ekle') and not visible('Canlı ölçüm sunucusu')
-# Lock must scrub all metrics even though the eight public app names remain.
-nav('Ayarlar');tap('Kilitle');expect('KİLİTLİ · ÖZEL SAHİP VERİSİ',False);expect('Son veri: —',False)
-overview_first_view({name:['—','—','—'] for name in APPS});shot('04-locked-432dp')
-tap('Kilidi aç',False);auth();expect('3/8 veri kaydı',False);overview_first_view({'ARENA':['—','—','7']})
-print('PASS exact signed v111-to-v112 upgrade; true tester lower bound vs exact enrollment, current day vs historic daily, synthetic current values hidden; eight rows fit 360/432dp; PIN, preserved snapshot and settings')
+adb('install','fixture-v113.apk');adb('install','downloads/FK-Play-Panel-Test-1.1.2.apk');start();auth();open_fixture('owner');expect('Özel raporu kaydet?');tap('KAYDET');expect('ÇEVRİMDIŞI · SON YEREL KAYIT',False);overview_first_view({'ARENA':['—','—','7']});before=package_info();capture('01-v112-owner-capture-blocked',False)
+adb('install','-r','downloads/FK-Play-Panel-Test-1.1.3.apk');assert package_info()==before,'Upgrade changed UID/install time'
+start();auth();expect('ÇEVRİMDIŞI · SON YEREL KAYIT',False);expect('3/8 veri kaydı',False);overview_first_view({'ARENA':['—','—','7'],**{name:['—','—','—'] for name in APPS if name!='ARENA'}});capture('02-v113-owner-overview-visible',True)
+tap('ARENA ayrıntı',False);expect('ARENA',False);capture('03-owner-details-visible',True)
+nav('Uygulamalar');expect('ARENA');capture('04-owner-list-visible',True)
+nav('Ayarlar');tap('Sunucu bağla');expect('Erişim anahtarı',False);window=shell('dumpsys','window','windows');assert 'SECURE' in window and 'com.fatihkoc.playpanel' in window,'Secure credential dialog flag missing';shot('05-credential-dialog-protected');tap('VAZGEÇ',False)
+nav('Ayarlar');tap('Kilitle');expect('KİLİTLİ · ÖZEL SAHİP VERİSİ',False);overview_first_view({name:['—','—','—'] for name in APPS});capture('06-locked-capture-protected',False)
+tap('Kilidi aç',False);auth();overview_first_view({'ARENA':['—','—','7']});capture('07-owner-reunlock-visible',True)
+print('PASS signed v112-to-v113 upgrade retained owner-shaped synthetic encrypted report; actual formerly blocked screen now capturable, detail and list captured; lock and credential window remain protected')

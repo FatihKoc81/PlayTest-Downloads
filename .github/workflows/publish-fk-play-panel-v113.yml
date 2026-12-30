@@ -1,0 +1,69 @@
+name: Verify and publish FK Play Panel 1.1.3 (Unlocked screenshots)
+on:
+  push:
+    branches: [candidate/fk-play-panel-v113-screenshots]
+    paths: ['.github/workflows/publish-fk-play-panel-v113.yml']
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify original signed upgrade inputs
+        run: |
+          set -euo pipefail
+          mkdir -p downloads
+          curl -fL --retry 3 --retry-delay 2 --max-time 120 https://github.com/FatihKoc81/PlayTest-Downloads/releases/download/fk-play-panel-v112/FK-Play-Panel-Test-1.1.2.apk -o downloads/FK-Play-Panel-Test-1.1.2.apk
+          echo 'da2c5552ecda49d09fa12b2a853917efc8cf352040b093a999ba6e198bf7948a  downloads/FK-Play-Panel-Test-1.1.2.apk' | sha256sum -c
+          echo '33c3580e2c50bbf485c12d3e1139beb92c5e6cc20bb184ce376c0eea0bbdf19c  downloads/FK-Play-Panel-Test-1.1.3.apk' | sha256sum -c
+          echo 'e59b3ea1b6035bbf0ba314ffac2be43fa1f283b837196d968449a0347285b8d4  fixture-v113.apk' | sha256sum -c
+      - name: Install PNG capture verification
+        run: python3 -m pip install Pillow
+      - name: Enable KVM for disposable emulation
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Real Android signed upgrade and screenshot proof
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_2
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
+          disable-animations: true
+          script: python3 qa/screenshots-native.py
+      - name: Save synthetic native proof
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fk-panel-v113-native-proof
+          path: panel-native/*.png
+          retention-days: 7
+  release:
+    needs: native
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publish exact verified Test APK and verify full public download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          apk='downloads/FK-Play-Panel-Test-1.1.3.apk'
+          digest='33c3580e2c50bbf485c12d3e1139beb92c5e6cc20bb184ce376c0eea0bbdf19c'
+          echo "$digest  $apk" | sha256sum -c
+          test "$(wc -c < "$apk")" -eq 41458
+          ! gh release view fk-play-panel-v113
+          gh release create fk-play-panel-v113 "$apk" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title 'FK Play Panel 1.1.3 Test' --notes 'Original Test signer update. Unlocked overview, lists and details permit screenshots. Android device credential, private data encryption, and secure connection credential dialog remain protected. No server changes, no Google Play.' --prerelease --latest=false
+          url="https://github.com/$GITHUB_REPOSITORY/releases/download/fk-play-panel-v113/FK-Play-Panel-Test-1.1.3.apk"
+          curl -fL --retry 3 --retry-delay 2 --max-time 120 "$url" -o /tmp/exact-release.apk
+          test "$(wc -c < /tmp/exact-release.apk)" -eq 41458
+          echo "$digest  /tmp/exact-release.apk" | sha256sum -c
+          gh release view fk-play-panel-v113 --repo "$GITHUB_REPOSITORY" --json isDraft,isPrerelease,assets --jq '{isDraft,isPrerelease,assets:[.assets[]|{name,size,url}]}'
