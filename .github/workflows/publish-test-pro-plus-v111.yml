@@ -1,0 +1,21 @@
+name: Publish verified Test Pro+ 1.1.1
+on:
+  push:
+    branches: [candidate/test-pro-plus-v111-session]
+    paths: ['.github/workflows/publish-test-pro-plus-v111.yml']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          echo '6b2aa7bc554a0deea93df0670f69af55fe8890fc70c05ffafee95d9fe9a42853  downloads/Test-Pro-Plus-Test-1.1.1.apk' | sha256sum -c
+          test "$(wc -c < downloads/Test-Pro-Plus-Test-1.1.1.apk)" -eq 176831
+          ! gh release view test-pro-plus-v111
+          gh release create test-pro-plus-v111 downloads/Test-Pro-Plus-Test-1.1.1.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title 'Test Pro+ 1.1.1 Test' --notes 'Verified signed Test APK. Persistent manual QA session, actual installed catalog app native launch and return, explicit official store fallback, Android Photo Picker optional local evidence, substantive QA records only (no install or rating rewards). Existing journal and packs retained. Online community not launched. Not Google Play.' --prerelease --latest=false
+          gh release view test-pro-plus-v111 --json assets --jq '.assets[] | {name,size,url}'
+        env:
+          GH_TOKEN: ${{ github.token }}
