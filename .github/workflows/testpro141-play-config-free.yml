@@ -1,0 +1,45 @@
+name: Compile Test Pro Plus production candidate without live configuration
+on:
+  push:
+    branches: [candidate/testpro-141-play-config-free]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - name: Compile unsigned config-free AAB, not for publication
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat source-part-* > source.zip
+          echo '8635e8c4e0b0f64b16b405e581c1fff858eaa5841cb626f85113432007b3fbb5  source.zip' | sha256sum -c -
+          mkdir code; unzip -q source.zip -d code
+          ! find code -iname '*google-services*' -o -iname '*presence*.json' -o -iname '*.p12' -o -iname '*.jks' | grep .
+          cd code
+          export ANDROID_HOME=/usr/local/lib/android/sdk
+          export ANDROID_SDK_ROOT="$ANDROID_HOME"
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          test -f "$ANDROID_HOME/platforms/android-36/android.jar" || "$sdk" 'platforms;android-36'
+          test -x "$ANDROID_HOME/build-tools/36.0.0/aapt" || "$sdk" 'build-tools;36.0.0'
+          gradle --no-daemon bundleRelease
+          bundle=app/build/outputs/bundle/release/app-release.aab
+          test -f "$bundle"
+          ! unzip -l "$bundle" | grep -E '(google-services|fk-play-presence).json'
+          sha256sum "$bundle"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: test-pro-plus-141-production-config-free-unsigned
+          path: code/app/build/outputs/bundle/release/app-release.aab
+          retention-days: 7
