@@ -1,9 +1,9 @@
 {
   "package": "com.fatihkoc.testersqajournal.testbuild",
-  "version": "1.4.5",
-  "versionCode": 28,
+  "version": "1.4.6",
+  "versionCode": 29,
   "certificateSha256": "893a564557d72f0f186110e4ce4cd19503c4f31ae48377680563d64b9ce64c10",
-  "sha256": "b072b0b56b7e241a46ff656c239b88a6e57f7f79e68f80fa374a2cd6ea6a3cb0",
+  "sha256": "942d67fb97c7ab0252de216a0411a08ac899448aa17a426e8e00123546e2a1b9",
   "size": 5619512,
-  "url": "https://github.com/FatihKoc81/PlayTest-Downloads/releases/download/test-pro-plus-v145/Test-Pro-Plus-Test-1.4.5.apk"
+  "url": "https://github.com/FatihKoc81/PlayTest-Downloads/releases/download/test-pro-plus-v146/Test-Pro-Plus-Test-1.4.6.apk"
 }
