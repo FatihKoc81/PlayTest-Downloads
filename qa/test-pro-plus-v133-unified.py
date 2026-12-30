@@ -89,7 +89,7 @@ home();tap('Ekipler',False);tap('Teke tek');locate('Teke tek test');shot('one-to
 home();tap('Ekipler',False);tap('Puanlı test');locate('Rapor başına +20 puan');shot('points')
 home();tap('Ekipler',False);tap('Grup kur');locate('Grup adı')
 fill('Grup adı','Local% sQA'.replace('% s','%s'));fill('Takma adın','Tester');fill('Uygulamanın adı','Fixture');fill('com.ornek.uygulama','com.fixture.app');fill('Örn. profil fotoğrafını değiştirip kaydet.','Check%ssettings%sopening')
-tap('Takma adım, uygulamam ve görevim ekiple paylaşılsın.');tap('Oluştur ve davet et');locate('Dosya hazır');tap('Kapat');shot('actual-group')
+tap('Takma adım, uygulamam ve görevim ekiple paylaşılsın.');tap('Oluştur ve davet et');locate('Dosya hazır');shot('actual-group-invitation');print('PASS actual group created, invitation file-ready dialog',flush=True)
 home();tap('Ekipler',False);locate('Local QA');shot('persisted-group')
 print('PASS individual QA, duo, voluntary points, actual local group creation + restart',flush=True)
 home();tap('Profil',False);locate('Yüklü sürüm: 1.3.3-test');shot('settings-version')
