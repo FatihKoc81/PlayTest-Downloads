@@ -1,0 +1,31 @@
+--- a/src/DarkWorkspace.java
++++ b/src/DarkWorkspace.java
+@@ -226,14 +226,21 @@
+  }
+  void fitHomeCards(ScrollView viewport,LinearLayout catalog,ArrayList<HomeCardFit> cards){
+     if(!viewport.isAttachedToWindow()||!"home".equals(a.screen)||viewport!=a.page.getParent()||viewport.getHeight()<=0||catalog.getTop()<=0)return;
+-    int available=viewport.getHeight()-viewport.getPaddingTop()-viewport.getPaddingBottom()-catalog.getTop()-d(2);
+-    int slot=available/5,margin=d(4),height=d(104);boolean compact=false;
+-    // Preserve readable larger text and the existing full-height layout on
+-    // constrained accessibility/small screens rather than clipping content.
+-    if(a.getResources().getConfiguration().fontScale<=1.15f&&slot<d(108)&&slot-d(4)>=d(78)){
+-       margin=d(4);height=Math.min(d(104),slot-margin);compact=true;
++    int margin=d(4),available=viewport.getHeight()-viewport.getPaddingTop()-catalog.getTop();
++    int budget=available-5*margin,height=budget/5;
++    boolean fit=a.getResources().getConfiguration().fontScale<=1.15f&&height>=d(84)&&height<=d(144)&&cards.size()>=5;
++    if(fit){
++      // Exactly five complete cards, with one 4dp gap above the real navigation line.
++      // Distribute the integer remainder so the sixth card starts below the viewport.
++      if(viewport.getPaddingBottom()!=0)viewport.setPadding(viewport.getPaddingLeft(),viewport.getPaddingTop(),viewport.getPaddingRight(),0);
++      int remainder=budget-5*height;
++      boolean compact=height<d(104);
++      for(int i=0;i<cards.size();i++)cards.get(i).apply(height+(i<5&&i<remainder?1:0),margin,compact);
++    }else{
++      // Constrained and large-font access stays intrinsically readable and scrollable.
++      if(viewport.getPaddingBottom()!=d(12))viewport.setPadding(viewport.getPaddingLeft(),viewport.getPaddingTop(),viewport.getPaddingRight(),d(12));
++      for(HomeCardFit row:cards)row.apply(d(104),margin,false);
+     }
+-    for(HomeCardFit row:cards)row.apply(height,margin,compact);
+  }
+  HomeCardFit homeCard(LinearLayout p,int i){
+     LinearLayout c=card(p,-2,4);c.setMinimumHeight(d(104));c.setGravity(Gravity.CENTER_VERTICAL);c.setOrientation(LinearLayout.HORIZONTAL);c.setPadding(d(7),d(6),d(8),d(6));
