@@ -6,7 +6,8 @@ D=pathlib.Path('native139');D.mkdir(exist_ok=True)
 def adb(*args):return sp.check_output(['adb',*args],timeout=55)
 def sh(*args):return adb('shell',*args).decode(errors='replace')
 def txt(n):return n.get('text','') or n.get('content-desc','')
-def match(n,v):return any((x or '').casefold()==v.casefold() for x in (n.get('text'),n.get('content-desc')))
+def norm(v):return (v or '').casefold().replace('ı','i').replace('\u0307','')
+def match(n,v):return any(norm(x)==norm(v) for x in (n.get('text'),n.get('content-desc')))
 def nodes():
  for i in range(7):
   try:
@@ -114,8 +115,8 @@ profile_login();tap('Kayıt ol');fill('Takma ad','QAinternal');fill('E-posta',EM
 attempted=True;created=False;cleaned=False
 try:
  tap('Hesap oluştur',True);locate('Uygulamanı ekle',attempts=20);tap('Profil');locate('Firebase oturumu doğrulandı · QA cihazda',True,attempts=18);created=True
- tap('Çıkış yap',True);tap('Çıkış yap');locate('Yeniden hoş geldin');fill('E-posta',EMAIL);fill('Şifre',PASSWORD);tap_bottom('Giriş yap')
- locate('Uygulamanı ekle',attempts=20);tap('Profil');locate('Firebase oturumu doğrulandı · QA cihazda',True,attempts=18);tap('Çıkış yap',True);tap('Çıkış yap');locate('Yeniden hoş geldin')
+ tap('Çıkış yap',True);press(locate('Çıkış yap',clazz='android.widget.Button'));locate('Yeniden hoş geldin');fill('E-posta',EMAIL);fill('Şifre',PASSWORD);tap_bottom('Giriş yap')
+ locate('Uygulamanı ekle',attempts=20);tap('Profil');locate('Firebase oturumu doğrulandı · QA cihazda',True,attempts=18);tap('Çıkış yap',True);press(locate('Çıkış yap',clazz='android.widget.Button'));locate('Yeniden hoş geldin')
  print('PASS real isolated Firebase Email/Password registration, verified token session, logout and sign-in via exact signed APK',flush=True)
 finally:
  # If signup partially succeeds but UI fails, still remove the fixture user via official Auth REST.
