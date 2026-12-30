@@ -23,7 +23,7 @@ import java.util.*;
 import java.util.concurrent.*;
 import javax.net.ssl.HttpsURLConnection;
 
-/** Production owner uses exact authenticated Google UID and legitimate device App Check; reads only. */
+/** Production owner uses exact Google UID and legitimate App Check; owner-only reads and stale-only cleanup. */
 public final class ProductionOwnerAdapter {
     public interface AuthCallback {void result(boolean signedIn,boolean bindingPending,String safeMessage);}
     public interface ResultCallback {void result(Map<String,Counts> counts,boolean verified,String safeMessage);}
@@ -112,7 +112,7 @@ public final class ProductionOwnerAdapter {
           final String token=t.getResult().getToken();
           appCheck.getAppCheckToken(false).addOnCompleteListener(activity,att->{
           if(!session(serial))return;
-          if(!att.isSuccessful()||att.getResult()==null||att.getResult().getToken()==null||att.getResult().getToken().trim().isEmpty()){
+          if(!att.isSuccessful()||att.getResult()==null||att.getResult().getToken()==null||!att.getResult().getToken().matches("[A-Za-z0-9_-]+[.][A-Za-z0-9_-]+[.][A-Za-z0-9_-]+")||att.getResult().getExpireTimeMillis()<=System.currentTimeMillis()){
             busy=false; cb.result(Collections.emptyMap(),false,"Cihaz Play Integrity doğrulaması tamamlanmadı.");return;
           }
           final String appToken=att.getResult().getToken();
@@ -120,16 +120,30 @@ public final class ProductionOwnerAdapter {
             Map<String,Counts> out=new LinkedHashMap<>();
             try{if(!verifyOwnerAccess(token,appToken,serial))throw new SecurityException();}
             catch(Exception blocked){activity.runOnUiThread(()->{if(session(serial)){busy=false;cb.result(Collections.emptyMap(),false,"Play sahibi giriş yaptı; özel Firebase UID yetkisi henüz doğrulanmadı.");}});return;}
+            int cleanupBudget=24;
             for(String slug:OwnerCountCore.SLUGS){
                if(generation!=serial)break;
                try{
                  Reply l=read(slug,token,appToken,serial);
+                 // Rules enforce the seven-day stale-only delete and claim removal
+                 // even when a device resumes between this observation and deletion.
+                 if(l.values!=null&&cleanupBudget>0){
+                   for(Map.Entry<String,?> e:l.values.entrySet()){
+                     if(cleanupBudget<=0||generation!=serial)break;
+                     Object value=e.getValue();String uid=e.getKey();
+                     if(value instanceof Number&&((Number)value).longValue()<l.serverMillis-604800000L&&uid.matches("[A-Za-z0-9_-]{8,128}")){
+                       cleanupBudget--;
+                       if(deleteStale("lastSeen/"+slug+"/"+uid,token,appToken,serial))
+                         deleteStale("installApp/"+uid,token,appToken,serial);
+                     }
+                   }
+                 }
                  Long total=OwnerCountCore.retainedPlay(l.values,l.serverMillis);
                  if(total==null){out.put(slug,new Counts(null,null,null,l.serverMillis));continue;}
                  out.put(slug,new Counts(OwnerCountCore.recentPlay(l.values,l.serverMillis),OwnerCountCore.today(l.values,l.serverMillis),total,l.serverMillis));
                }catch(Exception ignored){/* no credential, URL, pseudonym or exception logs */}
             }
-            activity.runOnUiThread(()->{if(session(serial)){busy=false;cb.result(Collections.unmodifiableMap(out),true,"Sahip erişimi ve cihaz doğrulandı · izinli Play kurulumları, Google testçi toplamı değildir");}});
+            activity.runOnUiThread(()->{if(session(serial)){busy=false;cb.result(Collections.unmodifiableMap(out),true,"Sahip erişimi doğrulandı · geçerli cihaz belirteci alındı · izinli Play kurulumları");}});
           });
           });
         });
@@ -146,6 +160,17 @@ public final class ProductionOwnerAdapter {
           try(InputStream in=h.getInputStream()){byte[] a=new byte[32];for(int n;(n=in.read(a))!=-1;){if(b.size()+n>32)return false;b.write(a,0,n);}}
           return generation==serial&&"true".equals(b.toString("UTF-8").trim());
         }finally{h.disconnect();activeConnection=null;}
+    }
+    private boolean deleteStale(String path,String authToken,String appToken,int serial){
+        if(generation!=serial || !path.matches("(lastSeen/(arena|derbi|fspeed|resetnight|empires|apex|ftv|testpro)/|installApp/)[A-Za-z0-9_-]{8,128}"))return false;
+        HttpsURLConnection h=null;
+        try{
+            URL url=new URL(ProductionOwnerConfig.DB+"/v1/play/"+path+".json?auth="+URLEncoder.encode(authToken,"UTF-8"));
+            h=(HttpsURLConnection)url.openConnection();activeConnection=h;
+            if(generation!=serial)return false;
+            h.setInstanceFollowRedirects(false);h.setUseCaches(false);h.setConnectTimeout(4000);h.setReadTimeout(5000);h.setRequestMethod("DELETE");h.setRequestProperty("Cache-Control","no-store");h.setRequestProperty("X-Firebase-AppCheck",appToken);
+            int status=h.getResponseCode();return generation==serial&&(status==200||status==204);
+        }catch(Exception ignored){return false;}finally{if(h!=null)h.disconnect();activeConnection=null;}
     }
     static final class Reply{Map<String,?> values;long serverMillis;}
     // RTDB REST Firebase ID token auth query. Hard-coded TLS host; no redirect, no cache, no URL/token logging.
