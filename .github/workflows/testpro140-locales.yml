@@ -28,6 +28,7 @@ jobs:
           mkdir code; unzip -q source.zip -d code
           ! find code -iname '*google-services*' -o -iname '*presence-test.json' -o -iname '*.p12' -o -iname '*.jks' | grep .
           cd code
+          sed -i 's/"pt","it","fr","de","tr","en","es"/"fr","it","de","tr","en","es","pt"/; s/"Português","Italiano","Français","Deutsch","Türkçe","English","Español"/"Français","Italiano","Deutsch","Türkçe","English","Español","Português"/; s/n<0?4:n/n<0?3:n/' src/AppLanguage.java
           export ANDROID_HOME=/usr/local/lib/android/sdk
           export ANDROID_SDK_ROOT="$ANDROID_HOME"
           sdk="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
