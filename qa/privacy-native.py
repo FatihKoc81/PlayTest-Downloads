@@ -75,7 +75,7 @@ root=dump()
 body=' '.join(text(n) for n in root.iter('node'))
 assert 'Davet ve ekip listesi imzalıdır' in body and 'şifreli değildir' in body and 'otomatik gönderilmez' in body,body
 shot('privacy-dialog')
-tap('Gizlilik politikasını aç',False)
+tap('GIZLILIK POLITIKASINI AÇ',False)
 time.sleep(2)
 root=dump();body=' '.join(text(n) for n in root.iter('node'))
 if 'Captured ACTION_VIEW' not in body:
