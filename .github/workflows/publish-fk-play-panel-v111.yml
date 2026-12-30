@@ -1,0 +1,29 @@
+name: Publish verified FK Play Panel 1.1.1 compact
+on:
+  push:
+    branches: [candidate/fk-play-panel-v111-compact]
+    paths: ['.github/workflows/publish-fk-play-panel-v111.yml']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publish exact verified test binary and verify complete public download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          apk='downloads/FK-Play-Panel-Test-1.1.1.apk'
+          digest='4ee1227a0c8c1ad71fe496e335b8e6b80cc16a510b02bc0d21c04fc1c1a9201a'
+          echo "$digest  $apk" | sha256sum -c
+          test "$(wc -c < "$apk")" -eq 41458
+          ! gh release view fk-play-panel-v111
+          gh release create fk-play-panel-v111 "$apk" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title 'FK Play Panel 1.1.1 Compact Test' --notes 'Exact original Test signer update. All eight apps and per-app current, daily and first-time-total columns fit native 360/432dp first viewport without scrolling. Connection setup only at bottom of Settings. Real private encrypted records and device PIN retained in v1.0.0 upgrade. Authenticated HTTPS connector supports owner-authorized endpoint; no actual upstream live authorization or deployment included; absent live data remains unknown. Synthetic-only verification. Not Google Play.' --prerelease --latest=false
+          url="https://github.com/$GITHUB_REPOSITORY/releases/download/fk-play-panel-v111/FK-Play-Panel-Test-1.1.1.apk"
+          curl -fL --retry 3 --retry-delay 2 --max-time 120 "$url" -o /tmp/exact-release.apk
+          test "$(wc -c < /tmp/exact-release.apk)" -eq 41458
+          echo "$digest  /tmp/exact-release.apk" | sha256sum -c
+          gh release view fk-play-panel-v111 --repo "$GITHUB_REPOSITORY" --json isDraft,isPrerelease,assets --jq '{isDraft,isPrerelease,assets:[.assets[]|{name,size,url}]}'
