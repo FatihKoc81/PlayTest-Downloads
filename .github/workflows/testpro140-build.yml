@@ -28,6 +28,9 @@ jobs:
           mkdir code; unzip -q source.zip -d code
           ! find code -iname '*google-services*' -o -iname '*presence-test.json' -o -iname '*.p12' -o -iname '*.jks' | grep .
           cd code
+          sed -i 's/version "2.0.21"/version "2.4.0"/' build.gradle
+          sed -i '/    kotlinOptions { jvmTarget = "17" }/d' app/build.gradle
+          sed -i '/^dependencies {/i kotlin { compilerOptions { jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17 } }' app/build.gradle
           export ANDROID_HOME=/usr/local/lib/android/sdk
           export ANDROID_SDK_ROOT="$ANDROID_HOME"
           sdk="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
