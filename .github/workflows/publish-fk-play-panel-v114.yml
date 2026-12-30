@@ -1,0 +1,72 @@
+name: Verify and publish FK Play Panel 1.1.4
+on:
+  push:
+    branches: [candidate/fk-play-panel-v114-native]
+    paths: ['.github/workflows/publish-fk-play-panel-v114.yml']
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify exact signed inputs and fixture
+        run: |
+          set -euo pipefail
+          mkdir -p downloads
+          cat apk-chunks/* > downloads/FK-Play-Panel-Test-1.1.4.apk
+          echo 'f78752c6e2861c905623abad2c4693e6d46f541bcde671214f3adef73d6985af  downloads/FK-Play-Panel-Test-1.1.4.apk' | sha256sum -c
+          test "$(wc -c < downloads/FK-Play-Panel-Test-1.1.4.apk)" -eq 3078159
+          unzip -l downloads/FK-Play-Panel-Test-1.1.4.apk | grep -F 'assets/fk-owner-google-services.json'
+          curl -fL --retry 3 --retry-delay 2 --max-time 120 https://github.com/FatihKoc81/PlayTest-Downloads/releases/download/fk-play-panel-v113/FK-Play-Panel-Test-1.1.3.apk -o downloads/FK-Play-Panel-Test-1.1.3.apk
+          echo '33c3580e2c50bbf485c12d3e1139beb92c5e6cc20bb184ce376c0eea0bbdf19c  downloads/FK-Play-Panel-Test-1.1.3.apk' | sha256sum -c
+          echo 'e59b3ea1b6035bbf0ba314ffac2be43fa1f283b837196d968449a0347285b8d4  fixture-v113.apk' | sha256sum -c
+          python3 -c 'import PIL' || python3 -m pip install pillow
+      - name: Enable KVM for disposable emulation
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Native signed upgrade and owner Google sign-in UI without account
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_2
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
+          disable-animations: true
+          script: python3 qa/owner-native.py
+      - name: Save synthetic native proof
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fk-panel-v114-native-proof
+          path: panel-native/*.png
+          retention-days: 7
+  release:
+    needs: native
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publish exact verified Test APK and verify full public download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          apk=FK-Play-Panel-Test-1.1.4.apk
+          cat apk-chunks/* > "$apk"
+          digest=f78752c6e2861c905623abad2c4693e6d46f541bcde671214f3adef73d6985af
+          echo "$digest  $apk" | sha256sum -c
+          test "$(wc -c < "$apk")" -eq 3078159
+          ! gh release view fk-play-panel-v114
+          gh release create fk-play-panel-v114 "$apk" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title 'FK Play Panel 1.1.4 Test' --notes 'Original Test signer update. Adds Google account sign-in for owner-only Firebase authorization. Real account and server UID permission must still be verified; production telemetry remains blocked. QA metrics separate. No private owner data or admin credentials. Native synthetic upgrade and UI test only; actual account login not impersonated. Not Google Play.' --prerelease --latest=false
+          url="https://github.com/$GITHUB_REPOSITORY/releases/download/fk-play-panel-v114/FK-Play-Panel-Test-1.1.4.apk"
+          curl -fL --retry 3 --retry-delay 2 --max-time 120 "$url" -o /tmp/exact-release.apk
+          test "$(wc -c < /tmp/exact-release.apk)" -eq 3078159
+          echo "$digest  /tmp/exact-release.apk" | sha256sum -c
+          gh release view fk-play-panel-v114 --repo "$GITHUB_REPOSITORY" --json isDraft,isPrerelease,assets --jq '{isDraft,isPrerelease,assets:[.assets[]|{name,size,url}]}'
