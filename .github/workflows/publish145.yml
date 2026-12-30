@@ -1,0 +1,36 @@
+name: Publish verified Test Pro Plus 1.4.5 test APK
+on:
+  push:
+    branches: [release/test-pro-plus-v145]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Reconstruct and verify exact native-tested signed APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 2 'https://github.com/FatihKoc81/PlayTest-Downloads/releases/download/test-pro-plus-v144/Test-Pro-Plus-Test-1.4.4.apk' -o base.apk
+          echo '3c9e0cdea7497901011bca56472efd528440c9866601ec76ab00b58675c03160  base.apk' | sha256sum -c -
+          cat delta-part-* > delta.zst
+          echo 'dad6c41707db9c5654d717522edff59a0e4930196c09fa74af7eac8fbb94f592  delta.zst' | sha256sum -c -
+          zstd -q -d --patch-from=base.apk delta.zst -o Test-Pro-Plus-Test-1.4.5.apk
+          echo 'b072b0b56b7e241a46ff656c239b88a6e57f7f79e68f80fa374a2cd6ea6a3cb0  Test-Pro-Plus-Test-1.4.5.apk' | sha256sum -c -
+          test "$(stat -c %s Test-Pro-Plus-Test-1.4.5.apk)" = 5619512
+          b=/usr/local/lib/android/sdk/build-tools/36.0.0
+          test -x "$b/apksigner" || /usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager 'build-tools;36.0.0'
+          "$b/apksigner" verify --print-certs Test-Pro-Plus-Test-1.4.5.apk | grep -q 'Signer #1 certificate SHA-256 digest: 893a564557d72f0f186110e4ce4cd19503c4f31ae48377680563d64b9ce64c10'
+          "$b/aapt" dump badging Test-Pro-Plus-Test-1.4.5.apk | head -1 | grep -q "package: name='com.fatihkoc.testersqajournal.testbuild' versionCode='28'"
+      - name: Publish immutable unique Test release only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if gh release view test-pro-plus-v145 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then echo 'Release already exists; refusing overwrite'; exit 1; fi
+          gh release create test-pro-plus-v145 Test-Pro-Plus-Test-1.4.5.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title 'Test Pro+ 1.4.5 (Test)' --notes 'Native-tested same-signature Test build. Home content now has protected lower viewport spacing above fixed navigation. Existing rounded alerts and responsive cards unchanged. Existing Nova ledger, guided QA, login, consent and group eligibility unchanged. Separate Test version, not Google Play.' --latest=false
