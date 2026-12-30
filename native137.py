@@ -53,7 +53,7 @@ adb('install','old.apk');start();tap('18 yaşındayım veya daha büyüğüm · 
 tap('Günlük');tap('Testlerim');tap('Kontrol listesini aç',True);tap('Açılış ve kapanış durumunu işaretle',True);tap('Başarılı');home()
 tap('Paketler');tap('Paketi başlat  →',True);tap('Başlat');locate('Gün 1 / 16 (14+2)');home()
 # Create a genuinely local signed team record, entirely offline, no invited account.
-tap('Ekipler');tap('Grup kur');locate('Grup adı')
+tap('Ekipler');tap('Grup kur');locate('QA ekip kuralları');tap('Kabul et');locate('Grup adı')
 fill('Grup adı','Offline%sQA%sfixture');fill('Takma adın','Tester');tap('Listemden seç',True);tap('DERBİ');fill('Örn. profil fotoğrafını değiştirip kaydet.','Check%ssettings%sopening')
 tap('Takma adım, uygulamam ve görevim ekiple paylaşılsın.',True);tap('Oluştur ve davet et',True);locate('Dosya hazır');home()
 old=info();assert old[2]=='19',old
