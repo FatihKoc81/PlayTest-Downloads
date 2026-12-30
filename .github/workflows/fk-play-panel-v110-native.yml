@@ -1,0 +1,73 @@
+name: Verify FK Play Panel 1.1.0 native upgrade and owner connection
+on:
+  push:
+    branches: [candidate/fk-play-panel-v110-native]
+    paths: ['downloads/FK-Play-Panel-Test-1.1.0.apk','qa/fk-panel-v110/**','.github/workflows/fk-play-panel-v110-native.yml']
+permissions:
+  contents: write
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: android-actions/setup-android@v3
+        with: {packages: 'platform-tools platforms;android-36 build-tools;36.0.0'}
+      - name: Verify exact signed new and prior APK, create disposable synthetic URI provider
+        run: |
+          set -euo pipefail
+          echo '6367878a0444239760790805f244ea80d143524cfc7967583e8ff2de91ff4721  downloads/FK-Play-Panel-Test-1.0.0.apk' | sha256sum -c
+          echo '0f044915f56221662fff7a7f4909606a186f2eea0e309866b861912c50a3a0c1  downloads/FK-Play-Panel-Test-1.1.0.apk' | sha256sum -c
+          echo '44665938bf8697131b8754e79bf76ae2173d4c78e27a5ef53df450279a409b53  qa/fk-panel-v110/live-panel-checks.jar' | sha256sum -c
+          BT="$ANDROID_HOME/build-tools/36.0.0"
+          for apk in downloads/FK-Play-Panel-Test-1.{0,1}.0.apk; do
+            "$BT/apksigner" verify --verbose --print-certs "$apk" | tee cert.log
+            grep -F '12875cdaaee296b201dbadf1455c5948c0efc40dbf36a0e1c5f88434c4961d42' cert.log
+          done
+          "$BT/aapt" dump badging downloads/FK-Play-Panel-Test-1.1.0.apk | tee manifest.log
+          grep -F "package: name='com.fatihkoc.playpanel.testbuild' versionCode='2' versionName='1.1.0-test'" manifest.log
+          test "$(grep -c '^uses-permission:' manifest.log)" = 1
+          grep -F "uses-permission: name='android.permission.INTERNET'" manifest.log
+          mkdir -p fixture-classes fixture-dex
+          javac -source 17 -target 17 -classpath "$ANDROID_HOME/platforms/android-36/android.jar" -d fixture-classes qa/fk-panel-v110/Fixture.java
+          "$BT/d8" --min-api 26 --lib "$ANDROID_HOME/platforms/android-36/android.jar" --output fixture-dex $(find fixture-classes -name '*.class')
+          "$BT/aapt2" link --manifest qa/fk-panel-v110/fixture-manifest.xml -I "$ANDROID_HOME/platforms/android-36/android.jar" -o fixture-res.apk
+          cp fixture-res.apk fixture-unsigned.apk
+          (cd fixture-dex && zip -q ../fixture-unsigned.apk classes.dex)
+          "$BT/zipalign" -p -f 4 fixture-unsigned.apk fixture-aligned.apk
+          keytool -genkeypair -alias fixture -keyalg RSA -keysize 2048 -validity 7 -dname 'CN=Disposable Synthetic Fixture' -keystore fixture.jks -storepass fixture-only -keypass fixture-only -storetype PKCS12 >/dev/null 2>&1
+          "$BT/apksigner" sign --ks fixture.jks --ks-pass pass:fixture-only --out fixture.apk fixture-aligned.apk
+      - name: Enable emulator KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: google_apis
+          arch: x86_64
+          profile: pixel_4
+          disable-animations: true
+          script: |
+            adb push qa/fk-panel-v110/live-panel-checks.jar /data/local/tmp/fk-panel-checks.jar
+            adb shell dalvikvm -cp /data/local/tmp/fk-panel-checks.jar com.fatihkoc.playpanel.LivePanelChecks
+            PANEL_PREVIOUS_APK=downloads/FK-Play-Panel-Test-1.0.0.apk PANEL_APK=downloads/FK-Play-Panel-Test-1.1.0.apk python3 qa/fk-panel-v110/native.py
+      - name: Publish synthetic-only native screenshots
+        run: |
+          set -euo pipefail
+          mkdir -p evidence/fk-play-panel-v110
+          cp panel-native/*.png evidence/fk-play-panel-v110/
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add evidence/fk-play-panel-v110
+          git commit -m 'Verified exact signed native upgrade and synthetic owner dashboard'
+          git push origin HEAD:"$GITHUB_REF_NAME"
+      - name: Preserve synthetic screenshot diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: panel-v110-fixture-only-evidence
+          path: panel-native/*.png
+          if-no-files-found: ignore
+          retention-days: 5
