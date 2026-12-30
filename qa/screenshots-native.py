@@ -94,8 +94,23 @@ def nav(v):
     x,y,z,w=bounds(candidates[0]);shell('input','tap',str((x+z)//2),str((y+w)//2));time.sleep(.6)
 from PIL import Image
 # Owner-mode schema is tested with fabricated numbers on an isolated offline emulator only.
+def secure_window():
+ dump=shell('dumpsys','window','windows');blocks=re.split(r'(?=\n\s*Window #\d+ Window\{)',dump)
+ for block in blocks:
+  if 'com.fatihkoc.playpanel' not in block.splitlines()[0:3].__str__():continue
+  if 'SECURE' in block or any(int(v,16)&0x2000 for v in re.findall(r'\bfl=(?:0x)?([0-9a-fA-F]+)\b',block)):return True
+ return False
+
 def capture(label,allow):
- p=D/(label+'.png');p.write_bytes(adb('exec-out','screencap','-p'));im=Image.open(p).convert('RGB');w,h=im.size
+ raw=b''
+ for _ in range(3):
+  raw=adb('exec-out','screencap','-p')
+  if raw.startswith(b'\x89PNG\r\n\x1a\n'):break
+  time.sleep(.3)
+ if not raw.startswith(b'\x89PNG\r\n\x1a\n'):
+  assert not allow and secure_window(), f'Unexpected empty screenshot: {label}'
+  print(label,'secure surface blocked screenshot output',len(raw),'bytes',flush=True);return
+ p=D/(label+'.png');p.write_bytes(raw);im=Image.open(p).convert('RGB');w,h=im.size
  interior=im.crop((int(w*.08),int(h*.16),int(w*.92),int(h*.77)))
  counts=interior.getcolors(interior.width*interior.height);colors={rgb:n for n,rgb in counts};
  print(label,'panel background count',colors.get((7,17,30),0),'colors',len(counts),flush=True)
@@ -110,7 +125,7 @@ adb('install','-r','downloads/FK-Play-Panel-Test-1.1.3.apk');assert package_info
 start();auth();expect('ÇEVRİMDIŞI · SON YEREL KAYIT',False);expect('3/8 veri kaydı',False);overview_first_view({'ARENA':['—','—','7'],**{name:['—','—','—'] for name in APPS if name!='ARENA'}});capture('02-v113-owner-overview-visible',True)
 tap('ARENA ayrıntı',False);expect('ARENA',False);capture('03-owner-details-visible',True)
 nav('Uygulamalar');expect('ARENA');capture('04-owner-list-visible',True)
-nav('Ayarlar');tap('Sunucu bağla');expect('Erişim anahtarı',False);window=shell('dumpsys','window','windows');assert 'SECURE' in window and 'com.fatihkoc.playpanel' in window,'Secure credential dialog flag missing';shot('05-credential-dialog-protected');tap('VAZGEÇ',False)
+nav('Ayarlar');tap('Sunucu bağla');expect('Erişim anahtarı',False);assert secure_window(),'Secure credential dialog flag missing';print('05-credential-dialog protected window confirmed',flush=True);tap('VAZGEÇ',False)
 nav('Ayarlar');tap('Kilitle');expect('KİLİTLİ · ÖZEL SAHİP VERİSİ',False);overview_first_view({name:['—','—','—'] for name in APPS});capture('06-locked-capture-protected',False)
 tap('Kilidi aç',False);auth();overview_first_view({'ARENA':['—','—','7']});capture('07-owner-reunlock-visible',True)
 print('PASS signed v112-to-v113 upgrade retained owner-shaped synthetic encrypted report; actual formerly blocked screen now capturable, detail and list captured; lock and credential window remain protected')
