@@ -1,4 +1,4 @@
-name: Verify FK Play Panel 1.1.0 native upgrade and owner connection
+name: Verify FK Play Panel 1.1.0 remaining native controls
 on:
   push:
     branches: [candidate/fk-play-panel-v110-final]
@@ -52,7 +52,7 @@ jobs:
           script: |
             adb push qa/fk-panel-v110/live-panel-checks.jar /data/local/tmp/fk-panel-checks.jar
             adb shell dalvikvm -cp /data/local/tmp/fk-panel-checks.jar com.fatihkoc.playpanel.LivePanelChecks
-            PANEL_PREVIOUS_APK=downloads/FK-Play-Panel-Test-1.0.0.apk PANEL_APK=downloads/FK-Play-Panel-Test-1.1.0.apk python3 qa/fk-panel-v110/native.py
+            python3 qa/fk-panel-v110/native-final-remaining.py
       - name: Publish synthetic-only native screenshots
         run: |
           set -euo pipefail
