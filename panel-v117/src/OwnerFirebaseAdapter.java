@@ -112,7 +112,8 @@ public final class OwnerFirebaseAdapter {
         busy=true;lastRefresh=elapsed;
         user.getIdToken(true).addOnCompleteListener(activity,t->{
           if(!session(serial))return;
-          if(!t.isSuccessful()||t.getResult()==null||!"google.com".equals(t.getResult().getSignInProvider())||t.getResult().getToken()==null){busy=false;auth.signOut();cb.result(Collections.emptyMap(),false,"Sahip oturumu doğrulanamadı");return;}
+          if(!t.isSuccessful()||t.getResult()==null){busy=false;cb.result(Collections.emptyMap(),false,"Bağlantı kurulamadı; oturum korunuyor, biraz sonra yeniden denenecek");return;}
+          if(!"google.com".equals(t.getResult().getSignInProvider())||t.getResult().getToken()==null){busy=false;auth.signOut();cb.result(Collections.emptyMap(),false,"Sahip oturumu doğrulanamadı");return;}
           final String token=t.getResult().getToken();
           worker.execute(()->{
             Map<String,Counts> out=new LinkedHashMap<>();
