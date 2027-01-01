@@ -1,7 +1,7 @@
 name: Build FK Play Panel 1.1.7 unsigned
 on:
   push:
-    branches: [candidate/fk-play-panel-v117-owner]
+    branches: [candidate/fk-play-panel-v117-owner, claude/panel-oturum]
     paths: ['.github/workflows/build-fk-play-panel-v117.yml']
 permissions:
   contents: read
