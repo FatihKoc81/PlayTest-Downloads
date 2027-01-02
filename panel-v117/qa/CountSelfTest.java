@@ -17,6 +17,9 @@ public final class CountSelfTest {
        check(OwnerCountCore.retainedPlay(Map.of("a",now-604800001L),now)==null);
        check(OwnerCountCore.retainedPlay(Map.of("a",now-604800001L,"b",now-1000),now)==1L);
        check(OwnerCountCore.retainedPlay(Map.of("a",now+1),now)==null);
+       check(OwnerCountCore.latest(l,now)==now-1000);
+       check(OwnerCountCore.latest(null,now)==null);
+       check(OwnerCountCore.latest(Map.of("a",now+3_600_000L),now)==null);
        System.out.println("QA count logic passed: no data null, distinct connections deduped, TSİ today, retained totals");
     }
 }

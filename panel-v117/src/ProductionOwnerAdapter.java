@@ -28,8 +28,8 @@ public final class ProductionOwnerAdapter {
     public interface AuthCallback {void result(boolean signedIn,boolean bindingPending,String safeMessage);}
     public interface ResultCallback {void result(Map<String,Counts> counts,boolean verified,String safeMessage);}
     public static final class Counts {
-       public final Long current,today,total;public final long sourceTime; public final String label="Play · izinli ölçüm";
-       Counts(Long current,Long today,Long total,long sourceTime){this.current=current;this.today=today;this.total=total;this.sourceTime=sourceTime;}
+       public final Long current,today,total,last;public final long sourceTime; public final String label="Play · izinli ölçüm";
+       Counts(Long current,Long today,Long total,Long last,long sourceTime){this.current=current;this.today=today;this.total=total;this.last=last;this.sourceTime=sourceTime;}
     }
     private final Activity activity;
     private final String ownerEmail;
@@ -148,8 +148,8 @@ public final class ProductionOwnerAdapter {
                    }
                  }
                  Long total=OwnerCountCore.retainedPlay(l.values,l.serverMillis);
-                 if(total==null){out.put(slug,new Counts(null,null,null,l.serverMillis));continue;}
-                 out.put(slug,new Counts(OwnerCountCore.recentPlay(l.values,l.serverMillis),OwnerCountCore.today(l.values,l.serverMillis),total,l.serverMillis));
+                 if(total==null){out.put(slug,new Counts(null,null,null,null,l.serverMillis));continue;}
+                 out.put(slug,new Counts(OwnerCountCore.recentPlay(l.values,l.serverMillis),OwnerCountCore.today(l.values,l.serverMillis),total,OwnerCountCore.latest(l.values,l.serverMillis),l.serverMillis));
                }catch(Exception ignored){/* no credential, URL, pseudonym or exception logs */}
             }
             activity.runOnUiThread(()->{if(session(serial)){busy=false;cb.result(Collections.unmodifiableMap(out),true,"Sahip erişimi doğrulandı · geçerli cihaz belirteci alındı · izinli Play kurulumları");}});

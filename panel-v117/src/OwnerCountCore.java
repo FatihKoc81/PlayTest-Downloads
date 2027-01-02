@@ -45,6 +45,13 @@ public final class OwnerCountCore {
         }
         return count;
     }
+    /** Newest accepted server timestamp for one app; null when there is none. */
+    public static Long latest(Map<String,?> lastSeen,long serverMillis) {
+        if(lastSeen==null || serverMillis<=0) return null;
+        long best=0;
+        for(Object v:lastSeen.values()) if(timestamp(v,1,serverMillis+60_000L)) best=Math.max(best,((Number)v).longValue());
+        return best==0?null:best;
+    }
     public static Long today(Map<String,?> lastSeen,long serverMillis) {
         if(lastSeen==null || serverMillis<=0) return null;
         long midnight=Instant.ofEpochMilli(serverMillis).atZone(ZoneId.of("Europe/Istanbul")).toLocalDate().atStartOfDay(ZoneId.of("Europe/Istanbul")).toInstant().toEpochMilli();
