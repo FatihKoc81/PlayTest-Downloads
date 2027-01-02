@@ -56,10 +56,10 @@ def scroll_for(label):
         shell("input swipe 500 1720 500 600 450")
         time.sleep(.6)
     raise AssertionError("Scrollable control missing: "+label)
-def snap(name,screen):
+def snap(name,screen,review=False):
     text=wait_text(screen)
     assert "SANAL TELEFON DENEMESİ" not in text and "TEST VERİSİ" not in text
-    assert "FIREBASE BAĞLI DEĞİL" in text, "No-data state must remain visible"
+    assert ("VERİ YOK · BAĞLANTI AYRI" if review else "FIREBASE BAĞLI DEĞİL") in text, "No-data state must remain visible"
     image=Image.open(io.BytesIO(adb("exec-out","screencap","-p"))).convert("RGB")
     assert min(image.size)>=720, image.size
     assert len(image.getcolors(maxcolors=1000000) or [])>=100, "Black/blank secure screenshot"
@@ -92,6 +92,7 @@ def setup():
     shell("input keyevent KEYCODE_WAKEUP",check=False)
     shell("wm dismiss-keyguard",check=False)
     print(shell("locksettings set-pin "+PIN).strip(),flush=True)
+    shell("am force-stop com.google.android.apps.nexuslauncher",check=False)
     shell("am start -W -n "+ACT)
     time.sleep(3)
     # onCreate automatically invokes real Android credential confirmation.
@@ -99,9 +100,17 @@ def setup():
     try:
         wait_text("FIREBASE BAĞLI DEĞİL",15)
     except AssertionError:
-        tap("Kilidi aç")
-        time.sleep(1)
-        enter_pin()
+        current=visible_text(nodes())
+        if "Pixel Launcher" in current and "responding" in current:
+            tap("Close app")
+            shell("am force-stop com.google.android.apps.nexuslauncher",check=False)
+            shell("am start -W -n "+ACT)
+            time.sleep(3)
+            enter_pin()
+        else:
+            tap("Kilidi aç")
+            time.sleep(1)
+            enter_pin()
         wait_text("FIREBASE BAĞLI DEĞİL")
     wait_text("FK PANEL")
 setup()
@@ -116,23 +125,43 @@ scroll_for("Gizlilik politikası")
 scroll_for("Hesap ve veri silme isteği")
 # Both public request links are in the real settings view; no external site is opened.
 print("Privacy and account/data-deletion request controls found",flush=True)
-# Real local import path, explicitly empty test report. No fabricated metric value.
-tap_node(scroll_for("İçe aktar"))
-tap("Metni yapıştır")
-ns=nodes()
-field=next((n for n in ns if n.get("class")=="android.widget.EditText"),None)
-assert field is not None
-tap_node(field)
+# Isolated real review UI. No QA fixture numbers or account credential in CI.
+tap("İnceleme")
+snap("05-inceleme","İnceleme çalışma alanı",review=True)
+tap("İnceleme hesabıyla giriş")
+wait_text("Ayrı inceleme hesabı")
+tap("Vazgeç")
+wait_text("VERİ YOK · BAĞLANTI AYRI")
+# Use actual document picker: the only input is a genuinely empty labelled JSON.
 empty='{"schema":1,"mode":"fixture","capturedAt":"2026-01-01T00:00:00Z","apps":[]}'
-shell("input text "+shlex.quote(empty))
-# Assert the real editor received the expected report before submitting.
-wait_text(empty)
-tap("İncele")
-wait_text("Test raporu · gerçek veri değil")
+shell("mkdir -p /sdcard/Download")
+shell("printf %s "+shlex.quote(empty)+" > /sdcard/Download/fk-panel-empty.json")
+tap_node(scroll_for("Boş rapor içe aktar"))
+tap("JSON dosyası seç")
+try:
+    tap_node(wait_node("fk-panel-empty.json",8))
+except AssertionError:
+    try:
+        tap_node(wait_node("Downloads",8))
+    except AssertionError:
+        for title in ("Show roots","Open from","Open navigation drawer"):
+            try:
+                tap_node(wait_node(title,5))
+                break
+            except AssertionError:
+                continue
+        tap("Downloads")
+    tap("fk-panel-empty.json")
+wait_text("Bu dosya ölçüm, kişi ve sahip verisi içermez")
 tap("Kaydet")
-wait_text("TEST VERİSİ · GERÇEK KULLANICI SAYISI DEĞİL")
-tap("Ayarlar")
-tap_node(scroll_for("Yerel raporu sil"))
+wait_text("Boş inceleme raporu kayıtlı")
+# Switching back to normal owner summary must not import review-local data.
+tap("Özet")
+text=wait_text("FIREBASE BAĞLI DEĞİL")
+assert "TEST VERİSİ" not in text, "Review file leaked into owner display"
+tap("İnceleme")
+wait_text("Boş inceleme raporu kayıtlı")
+tap_node(scroll_for("Yerel inceleme raporunu sil"))
 tap("Sil")
-wait_text("FIREBASE BAĞLI DEĞİL")
-print("Real emulator test passed: Android device lock, empty dashboard, navigation, details, local empty JSON import and deletion; no live accounts used.",flush=True)
+wait_text("Yerel inceleme raporu yok")
+print("Real emulator passed: Android PIN gate, owner navigation, isolated review UI, credential dialog, actual empty JSON import/deletion, no cross-workspace local data. Live review sign-in not attempted because source-only CI has no private credentials/config.",flush=True)
