@@ -1,0 +1,126 @@
+#!/usr/bin/env python3
+"""Run real FK Panel debug APK on an ephemeral emulator, no live account or data."""
+from pathlib import Path
+import io, re, shlex, subprocess as sp, time, xml.etree.ElementTree as ET
+from PIL import Image
+ROOT=Path("fk-panel-review-assets/out")
+ROOT.mkdir(parents=True, exist_ok=True)
+PKG="com.fatihkoc.fkpanel"
+ACT=PKG+"/com.fatihkoc.playpanel.MainActivity"
+PIN="2468" # synthetic emulator-only device PIN; not an app credential or real account.
+def adb(*args,check=True,timeout=40):
+    return sp.run(["adb",*args],check=check,stdout=sp.PIPE,stderr=sp.PIPE,timeout=timeout).stdout
+def shell(command,check=True):
+    return adb("shell",command,check=check).decode(errors="replace")
+def nodes():
+    try:
+        shell("uiautomator dump /sdcard/fkpanel-ui.xml")
+        return list(ET.fromstring(adb("exec-out","cat","/sdcard/fkpanel-ui.xml")).iter("node"))
+    except (sp.SubprocessError,ET.ParseError,ValueError):
+        return []
+def visible_text(ns):
+    return " ".join(n.get("text","") for n in ns)
+def wait_node(label, timeout=50):
+    end=time.monotonic()+timeout
+    while time.monotonic()<end:
+        for n in nodes():
+            if n.get("text")==label or n.get("content-desc")==label:
+                return n
+        time.sleep(1)
+    raise AssertionError("Visible control missing: "+label)
+def wait_text(needle, timeout=50):
+    end=time.monotonic()+timeout
+    while time.monotonic()<end:
+        s=visible_text(nodes())
+        if needle in s:
+            return s
+        time.sleep(1)
+    raise AssertionError("Expected UI text missing: "+needle)
+def tap_node(n):
+    x1,y1,x2,y2=map(int,re.findall(r"[0-9]+",n.get("bounds")))
+    shell(f"input tap {(x1+x2)//2} {(y1+y2)//2}")
+def tap(label):
+    tap_node(wait_node(label))
+def scroll_for(label):
+    for _ in range(7):
+        for n in nodes():
+            if n.get("text")==label or n.get("content-desc")==label:
+                if n.get("bounds") not in ("[0,0][0,0]",None):
+                    return n
+        shell("input swipe 500 1720 500 600 450")
+        time.sleep(.6)
+    raise AssertionError("Scrollable control missing: "+label)
+def snap(name,screen):
+    text=wait_text(screen)
+    assert "SANAL TELEFON DENEMESİ" not in text and "TEST VERİSİ" not in text
+    assert "FIREBASE BAĞLI DEĞİL" in text, "No-data state must remain visible"
+    image=Image.open(io.BytesIO(adb("exec-out","screencap","-p"))).convert("RGB")
+    assert min(image.size)>=720, image.size
+    assert len(image.getcolors(maxcolors=1000000) or [])>=100, "Black/blank secure screenshot"
+    image.save(ROOT/(name+"-raw.png"))
+    w,h=image.size
+    want=max(w,round(h*9/16))
+    if want>w:
+        canvas=Image.new("RGB",(want,h),"#07111e")
+        canvas.paste(image,((want-w)//2,0))
+        image=canvas
+    image.save(ROOT/(name+".png"))
+    print(name, "real emulator UI",w,h,"store size",image.size,flush=True)
+def enter_pin():
+    for _ in range(12):
+        ns=nodes()
+        for n in ns:
+            if n.get("class")=="android.widget.EditText":
+                tap_node(n)
+                shell("input text "+PIN)
+                shell("input keyevent KEYCODE_ENTER")
+                time.sleep(2)
+                return
+        time.sleep(1)
+    shell("input text "+PIN)
+    shell("input keyevent KEYCODE_ENTER")
+def setup():
+    shell("settings put system screen_off_timeout 1800000")
+    shell("wm size 1080x2400")
+    shell("wm density 420")
+    shell("input keyevent KEYCODE_WAKEUP",check=False)
+    shell("wm dismiss-keyguard",check=False)
+    print(shell("locksettings set-pin "+PIN).strip(),flush=True)
+    shell("am start -W -n "+ACT)
+    time.sleep(3)
+    # onCreate automatically invokes real Android credential confirmation.
+    enter_pin()
+    try:
+        wait_text("FIREBASE BAĞLI DEĞİL",15)
+    except AssertionError:
+        tap("Kilidi aç")
+        time.sleep(1)
+        enter_pin()
+        wait_text("FIREBASE BAĞLI DEĞİL")
+    wait_text("FK PANEL")
+setup()
+snap("01-ozet","FK PANEL")
+tap("Uygulamalar")
+snap("02-uygulamalar","Uygulama listesi")
+tap("ARENA ayrıntı")
+snap("03-ayrinti","com.fatihkoc.arena.mobile")
+tap("Ayarlar")
+snap("04-ayarlar","Veri kaynakları")
+# Real local import path, explicitly empty test report. No fabricated metric value.
+tap_node(scroll_for("İçe aktar"))
+tap("Metni yapıştır")
+ns=nodes()
+field=next((n for n in ns if n.get("class")=="android.widget.EditText"),None)
+assert field is not None
+tap_node(field)
+empty='{"schema":1,"mode":"fixture","capturedAt":"2026-01-01T00:00:00Z","apps":[]}'
+shell("input text "+shlex.quote(empty))
+tap("İncele")
+wait_text("Test raporu · gerçek veri değil")
+tap("Kaydet")
+wait_text("TEST VERİSİ · GERÇEK KULLANICI SAYISI DEĞİL")
+tap("Ayarlar")
+tap_node(scroll_for("Yerel raporu sil"))
+tap("Sil")
+wait_text("FIREBASE BAĞLI DEĞİL")
+print("Real emulator test passed: Android device lock, empty dashboard, navigation, details, local empty JSON import and deletion; no live accounts used.",flush=True)

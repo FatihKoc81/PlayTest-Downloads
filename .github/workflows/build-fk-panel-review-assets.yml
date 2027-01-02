@@ -1,0 +1,50 @@
+name: FK Panel genuine emulator screenshots
+on:
+  push:
+    branches: [chatgpt/fk-panel-closed]
+    paths: ['.github/workflows/build-fk-panel-review-assets.yml','fk-panel-review-assets/**']
+permissions:
+  contents: read
+jobs:
+  screenshots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '17'}
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: python -m pip install Pillow
+      - uses: gradle/actions/setup-gradle@v4
+        with: {gradle-version: '8.11.1'}
+      - name: Render artwork from actual app icon
+        run: python fk-panel-review-assets/artwork.py
+      - name: Compile emulator-only debug build
+        working-directory: panel-v117
+        run: |
+          set -euo pipefail
+          export ANDROID_HOME=/usr/local/lib/android/sdk ANDROID_SDK_ROOT=/usr/local/lib/android/sdk
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          test -f "$ANDROID_HOME/platforms/android-36/android.jar" || "$sdk" 'platforms;android-36'
+          test -x "$ANDROID_HOME/build-tools/36.0.0/aapt" || "$sdk" 'build-tools;36.0.0'
+          gradle --no-daemon assembleDebug
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging app/build/outputs/apk/debug/app-debug.apk | head -3
+          ! unzip -l app/build/outputs/apk/debug/app-debug.apk | grep -F google-services.json
+      - name: KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Test actual empty panel and capture device screenshots
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
+          disable-animations: true
+          script: adb install -r panel-v117/app/build/outputs/apk/debug/app-debug.apk && python fk-panel-review-assets/emulator.py
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: fk-panel-100-genuine-store-assets, path: fk-panel-review-assets/out/*.png, retention-days: 14}
