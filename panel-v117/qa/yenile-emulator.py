@@ -29,7 +29,11 @@ def check(size):
   shot('ozet-'+size.replace('x','_'))
   # Kaydırınca düğme yerinde kalmalı
   sh('input','swipe',str(W//2),str(H*2//3),str(W//2),str(H//4),'300');time.sleep(1.2)
-  r=dump();assert find(r,'Büyük sayı: açılış. Her açılış ayrı sayılır'),'açıklama yok'
+  r=dump()
+  for _ in range(4):
+    if find(r,'Büyük sayı: açılış. Her açılış ayrı sayılır'):break
+    sh('input','swipe',str(W//2),str(H*2//3),str(W//2),str(H//4),'300');time.sleep(1.2);r=dump()
+  assert find(r,'Büyük sayı: açılış. Her açılış ayrı sayılır'),'açıklama yok'
   btn2=[n for n in find(r,'Yenile') if n.get('class')=='android.widget.Button'];assert btn2 and b(btn2[0])==by,('kaydırınca kaydı',b(btn2[0]) if btn2 else None)
   shot('ozet-kaydirilmis-'+size.replace('x','_'))
   x1,y1,x2,y2=by;sh('input','tap',str((x1+x2)//2),str((y1+y2)//2));time.sleep(1.5)
