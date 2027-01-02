@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Run real FK Panel debug APK on an ephemeral emulator, no live account or data."""
 from pathlib import Path
-import io, re, shlex, subprocess as sp, time, xml.etree.ElementTree as ET
+import io, re, shlex, subprocess as sp, time, unicodedata, xml.etree.ElementTree as ET
 from PIL import Image
 ROOT=Path("fk-panel-review-assets/out")
 ROOT.mkdir(parents=True, exist_ok=True)
@@ -20,14 +20,18 @@ def nodes():
         return []
 def visible_text(ns):
     return " ".join(n.get("text","") for n in ns)
+def norm(value):
+    return "".join(c for c in unicodedata.normalize("NFKD",value.casefold().replace("ı","i")) if not unicodedata.combining(c)).strip()
+def matches(n,label):
+    return norm(n.get("text",""))==norm(label) or norm(n.get("content-desc",""))==norm(label)
 def wait_node(label, timeout=50):
     end=time.monotonic()+timeout
     while time.monotonic()<end:
         for n in nodes():
-            if n.get("text")==label or n.get("content-desc")==label:
+            if matches(n,label):
                 return n
         time.sleep(1)
-    raise AssertionError("Visible control missing: "+label)
+    raise AssertionError("Visible control missing: "+label+"; current labels: "+visible_text(nodes())[:1000])
 def wait_text(needle, timeout=50):
     end=time.monotonic()+timeout
     while time.monotonic()<end:
@@ -44,8 +48,10 @@ def tap(label):
 def scroll_for(label):
     for _ in range(7):
         for n in nodes():
-            if n.get("text")==label or n.get("content-desc")==label:
-                if n.get("bounds") not in ("[0,0][0,0]",None):
+            if matches(n,label):
+                b=n.get("bounds","")
+                coords=list(map(int,re.findall(r"[0-9]+",b)))
+                if len(coords)==4 and coords[3]-coords[1]>20 and 60<(coords[1]+coords[3])/2<2260:
                     return n
         shell("input swipe 500 1720 500 600 450")
         time.sleep(.6)
@@ -119,6 +125,8 @@ assert field is not None
 tap_node(field)
 empty='{"schema":1,"mode":"fixture","capturedAt":"2026-01-01T00:00:00Z","apps":[]}'
 shell("input text "+shlex.quote(empty))
+# Assert the real editor received the expected report before submitting.
+wait_text(empty)
 tap("İncele")
 wait_text("Test raporu · gerçek veri değil")
 tap("Kaydet")
