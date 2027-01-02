@@ -53,4 +53,25 @@ public final class OwnerConfig {
         if(found==null)throw new IllegalArgumentException("Panel SDK kaydı eksik");
         return found;
     }
+
+    static final String MANUAL_FORMAT="fk-panel-firebase-options-v1";
+    /** Strict local developer-supplied FirebaseOptions, in a build asset only (not an
+     * imported report or a fabricated Google Services config). OAuth registration and
+     * app signature authorization remain Google's responsibility; the ownerAccess
+     * Firebase server gate is unchanged. */
+    static void onlyStringFields(JSONObject obj,String... fields)throws Exception {
+        if(obj.length()!=fields.length)throw new SecurityException("Seçenek alanları eşleşmiyor");
+        for(String field:fields)if(!(obj.get(field) instanceof String))throw new SecurityException("Seçenek alanı geçersiz");
+    }
+    public static OwnerConfig parseManual(String raw,Context context)throws Exception {
+        if(raw==null||raw.length()>131072||!PACKAGE.equals(context.getPackageName()))throw new SecurityException();
+        JSONObject root=new JSONObject(raw);
+        onlyStringFields(root,"format","projectId","projectNumber","appId","packageName","databaseUrl","apiKey","googleWebClientId");
+        if(!MANUAL_FORMAT.equals(root.getString("format"))||!PROJECT.equals(root.getString("projectId"))||
+           !NUMBER.equals(root.getString("projectNumber"))||!APP.equals(root.getString("appId"))||
+           !PACKAGE.equals(root.getString("packageName"))||!DB.equals(root.getString("databaseUrl")))throw new SecurityException("Gerçek panel seçenekleri eşleşmiyor");
+        String key=root.getString("apiKey"), web=root.getString("googleWebClientId");
+        if(!key.matches("AIza[A-Za-z0-9_-]{30,60}")||!web.matches(NUMBER+"-[A-Za-z0-9.-]+[.]apps[.]googleusercontent[.]com"))throw new SecurityException("Firebase istemci seçenekleri geçersiz");
+        return new OwnerConfig(key,web,APP);
+    }
 }

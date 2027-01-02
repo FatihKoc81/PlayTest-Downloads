@@ -34,7 +34,7 @@ jobs:
           with zipfile.ZipFile('out/FK-Panel-1.0.0-1-unsigned.aab') as z:
               names=z.namelist()
               assert 'base/manifest/AndroidManifest.xml' in names
-              assert not any('google-services.json' in n for n in names), 'Unapproved SDK configuration embedded'
+              assert not any('google-services.json' in n or 'firebase-options.json' in n for n in names), 'Unapproved SDK configuration embedded'
               assert not any(n.startswith('META-INF/') and n.endswith(('.RSA','.DSA','.EC','.SF')) for n in names), 'Unexpected signature'
               assert all(b'QaDemo' not in z.read(n) for n in names if n.startswith('base/dex/') and n.endswith('.dex')), 'Demo class present'
               print('Unsigned source-only AAB validated; real SDK config still required')

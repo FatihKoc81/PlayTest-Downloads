@@ -26,4 +26,20 @@ public final class ProductionOwnerConfig {
   }
   if(result==null)throw new SecurityException();return result;
  }
+
+ /** Accept only explicit, genuine project/app options packaged by the developer.
+  * The actual QA web client is intentionally shared as authorized in the existing
+  * production provider; no Android OAuth IDs are inferred or synthesized. */
+ public static ProductionOwnerConfig parseManual(String raw,OwnerConfig qa)throws Exception{
+  if(raw==null||qa==null||raw.length()>131072)throw new SecurityException();
+  JSONObject root=new JSONObject(raw);
+  OwnerConfig.onlyStringFields(root,"format","projectId","projectNumber","appId","packageName","databaseUrl","apiKey");
+  if(!OwnerConfig.MANUAL_FORMAT.equals(root.getString("format"))||!PROJECT.equals(root.getString("projectId"))||
+      !NUMBER.equals(root.getString("projectNumber"))||!APP.equals(root.getString("appId"))||
+      !OwnerConfig.PACKAGE.equals(root.getString("packageName"))||!DB.equals(root.getString("databaseUrl")))throw new SecurityException("Gerçek Play seçenekleri eşleşmiyor");
+  String key=root.getString("apiKey");
+  if(!key.matches("AIza[A-Za-z0-9_-]{30,60}")||key.equals(qa.apiKey)||
+      !qa.webClient.matches(OwnerConfig.NUMBER+"-[A-Za-z0-9.-]+[.]apps[.]googleusercontent[.]com"))throw new SecurityException("Firebase istemci seçenekleri geçersiz");
+  return new ProductionOwnerConfig(key,qa.webClient,APP);
+ }
 }
