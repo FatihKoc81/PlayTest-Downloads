@@ -1,0 +1,37 @@
+name: Publish verified Test Pro Test 1.0.2 binary
+on:
+  push:
+    branches:
+      - chatgpt/test-pro-test-102-distribution
+    paths:
+      - 'distribution/test-pro-test-1.0.2/**'
+      - '.github/workflows/test-pro-test-102-distribution.yml'
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Reassemble and verify exact already signed test APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat distribution/test-pro-test-1.0.2/part-* > Test-Pro-Test-1.0.2.apk
+          test "$(wc -c < Test-Pro-Test-1.0.2.apk)" -eq 6040233
+          echo 'd5f6f87a0a4a68ea3d86a900408f7bcad9630d8503173ea64830b5003c53b1ee  Test-Pro-Test-1.0.2.apk' | sha256sum -c -
+      - name: Publish new prerelease without changing existing releases
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=test-pro-test-v1.0.2
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo 'Release already exists; not changing it.'
+            exit 1
+          fi
+          gh release create "$tag" Test-Pro-Test-1.0.2.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title 'Test Pro Test 1.0.2 (3)' --notes 'Ayrı test uygulaması: com.fatihkoc.testpro.test, Test Pro Test, 1.0.2/kod 3. Mevcut Play uygulamasının üzerine kurulmaz. Kaynak: PlayTest test-pro-1.0.2-r8 etiketi, 5e5f65ccc50cf73beac312eaee7ecf40cdef09ec. APK SHA-256 d5f6f87a0a4a68ea3d86a900408f7bcad9630d8503173ea64830b5003c53b1ee. Mevcut imza sertifikası SHA-256 4E:AD:F0:C2:F2:F1:78:AA:4B:67:56:11:BC:2D:C1:07:A0:C3:DF:91:71:CF:EF:B3:31:43:E7:B3:AD:3F:52:3A. Sanal Android kurulumu ve giriş ekranı doğrulanmış; gerçek cihaz ve canlı Google oturumu denenmedi.' --prerelease --latest=false
