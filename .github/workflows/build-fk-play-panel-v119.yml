@@ -27,7 +27,7 @@ jobs:
           gradle --no-daemon assembleRelease assembleQademo
           ! unzip -l app/build/outputs/apk/release/app-release-unsigned.apk | grep -F google-services.json
           ! unzip -l app/build/outputs/apk/release/app-release-unsigned.apk | grep -F QaDemo
-          unzip -p app/build/outputs/apk/release/app-release-unsigned.apk 'classes*.dex' | grep -ac QaDemo | grep -qx 0
+          ! unzip -p app/build/outputs/apk/release/app-release-unsigned.apk 'classes*.dex' | grep -aq QaDemo
           # Telefon paketi: 1.1.7 yayınındaki aynı Firebase istemci ayarları (gizli değil, APK içinde açık).
           curl -fsSL --retry 3 -o /tmp/p117.apk https://github.com/FatihKoc81/PlayTest-Downloads/releases/download/fk-play-panel-v117/FK-Play-Panel-Test-1.1.7.apk
           echo '4a1d250ad8a6d0d2395af3153e7034c69c4fbdff3e635067702a20e2f0c46b95  /tmp/p117.apk' | sha256sum -c
