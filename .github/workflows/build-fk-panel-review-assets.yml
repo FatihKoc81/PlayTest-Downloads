@@ -2,7 +2,7 @@ name: FK Panel genuine emulator screenshots
 on:
   push:
     branches: [chatgpt/fk-panel-closed]
-    paths: ['.github/workflows/build-fk-panel-review-assets.yml','fk-panel-review-assets/**']
+    paths: ['.github/workflows/build-fk-panel-review-assets.yml','fk-panel-review-assets/**','panel-v117/src/MainActivity.java']
 permissions:
   contents: read
 jobs:

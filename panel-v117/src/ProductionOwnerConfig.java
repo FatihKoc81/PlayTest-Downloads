@@ -2,7 +2,7 @@ package com.fatihkoc.playpanel.owner;
 import org.json.*;
 /** Only exact SDK client registration in isolated production metrics; no administrator credentials accepted. */
 public final class ProductionOwnerConfig {
- public static final String PROJECT="fk-play-production-metrics", NUMBER="233685157996", DB="https://fk-play-production-metrics-default-rtdb.europe-west1.firebasedatabase.app";
+ public static final String PROJECT="fk-play-production-metrics", NUMBER="233685157996", APP="1:233685157996:android:5abe391c21cb9d59683049", DB="https://fk-play-production-metrics-default-rtdb.europe-west1.firebasedatabase.app";
  public final String apiKey,webClient,appId;
  private ProductionOwnerConfig(String a,String w,String p){apiKey=a;webClient=w;appId=p;}
  public static ProductionOwnerConfig parse(String raw,OwnerConfig qa)throws Exception{
@@ -16,7 +16,7 @@ public final class ProductionOwnerConfig {
   for(int n=0;n<all.length();n++){JSONObject c=all.getJSONObject(n),ci=c.getJSONObject("client_info");
    if(!OwnerConfig.PACKAGE.equals(ci.getJSONObject("android_client_info").getString("package_name")))continue;
    String app=ci.getString("mobilesdk_app_id");
-   if(result!=null||!app.matches("1:"+NUMBER+":android:[0-9a-f]+"))throw new SecurityException();
+   if(result!=null||!APP.equals(app))throw new SecurityException();
    JSONArray keys=c.getJSONArray("api_key");if(keys.length()!=1)throw new SecurityException();
    String key=keys.getJSONObject(0).getString("current_key");
    if(!key.matches("AIza[A-Za-z0-9_-]{30,60}")||key.equals(qa.apiKey))throw new SecurityException();

@@ -106,6 +106,10 @@ tap("ARENA ayrıntı")
 snap("03-ayrinti","com.fatihkoc.arena.mobile")
 tap("Ayarlar")
 snap("04-ayarlar","Veri kaynakları")
+scroll_for("Gizlilik politikası")
+scroll_for("Hesap ve veri silme isteği")
+# Both public request links are in the real settings view; no external site is opened.
+print("Privacy and account/data-deletion request controls found",flush=True)
 # Real local import path, explicitly empty test report. No fabricated metric value.
 tap_node(scroll_for("İçe aktar"))
 tap("Metni yapıştır")
