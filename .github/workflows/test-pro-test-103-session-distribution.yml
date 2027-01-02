@@ -1,0 +1,37 @@
+name: Publish exact Test Pro Test 1.0.3 session-fix APK
+on:
+  push:
+    branches:
+      - chatgpt/test-pro-test-103-session-distribution
+    paths:
+      - 'distribution/test-pro-test-1.0.3-session-fix/**'
+      - '.github/workflows/test-pro-test-103-session-distribution.yml'
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Reassemble exact already signed test APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat distribution/test-pro-test-1.0.3-session-fix/part-* > Test-Pro-Test-1.0.3.apk
+          test "$(wc -c < Test-Pro-Test-1.0.3.apk)" -eq 6056617
+          echo 'b684401a6ac4181e4321d14af1e65a0db213c2e482052681bf0d494272e7e028  Test-Pro-Test-1.0.3.apk' | sha256sum -c -
+      - name: Publish new prerelease without changing older releases
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=test-pro-test-v1.0.3
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo 'Release already exists; not changing it.'
+            exit 1
+          fi
+          gh release create "$tag" Test-Pro-Test-1.0.3.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title 'Test Pro Test 1.0.3 (4) - Oturum geçişi' --notes 'Ayrı test uygulaması com.fatihkoc.testpro.test, Test Pro Test, 1.0.3/kod 4. Sürüm 1.0.2 ile aynı mevcut test imzası, veri korunarak güncellenebilir. Sıfır süreli boş oturumdan yeni teste doğrudan geçiş; devam eden süre varsa Yeni teste geç / Oturuma dön / Vazgeç. Eski ilerleme ve gerçek raporlar korunur; geçiş ödül oluşturmaz. Kaynak: PlayTest chatgpt/testpro-oturum-gecis, uygulama commit ac9758d6160dca8faf82d138f8dc57d4b5009fc8. APK SHA-256 b684401a6ac4181e4321d14af1e65a0db213c2e482052681bf0d494272e7e028. Sanal Android 14 üzerinde aynı uygulama kaynağının yerel test hesabıyla özel oturum geçiş testleri başarılı; gerçek telefon ve canlı Google girişi denenmedi. Play AAB bu yayına dahil değildir.' --prerelease --latest=false
