@@ -3,11 +3,11 @@ android {
     namespace 'com.fatihkoc.playpanel.testbuild'
     compileSdk 36
     defaultConfig {
-        applicationId 'com.fatihkoc.playpanel.testbuild'
+        applicationId 'com.fatihkoc.fkpanel'
         minSdk 26
         targetSdk 36
-        versionCode 11
-        versionName '1.1.9-test'
+        versionCode 1
+        versionName '1.0.0'
     }
     sourceSets {
         main {
@@ -18,10 +18,7 @@ android {
     }
     buildTypes {
         release { minifyEnabled false; shrinkResources false }
-        // Sanal telefon ekran denemesi: etiketli örnek sayılar; yalnız bu derlemede var, yayın paketinde yok.
-        qademo { initWith debug; matchingFallbacks = ['debug'] }
     }
-    sourceSets { qademo { java.srcDirs += ['../qa/demo'] } }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_11
         targetCompatibility JavaVersion.VERSION_11

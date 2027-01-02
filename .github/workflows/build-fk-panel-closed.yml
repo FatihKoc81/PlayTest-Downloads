@@ -1,0 +1,44 @@
+name: FK Panel 1.0.0 unsigned release validation
+on:
+  push:
+    branches: [chatgpt/fk-panel-closed]
+    paths: ['.github/workflows/build-fk-panel-closed.yml','panel-v117/**']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '17'}
+      - uses: gradle/actions/setup-gradle@v4
+        with: {gradle-version: '8.11.1'}
+      - name: Build unsigned independent panel and verify bundle
+        working-directory: panel-v117
+        run: |
+          set -euo pipefail
+          export ANDROID_HOME=/usr/local/lib/android/sdk ANDROID_SDK_ROOT=/usr/local/lib/android/sdk
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          test -f "$ANDROID_HOME/platforms/android-36/android.jar" || "$sdk" 'platforms;android-36'
+          test -x "$ANDROID_HOME/build-tools/36.0.0/aapt" || "$sdk" 'build-tools;36.0.0'
+          mkdir -p /tmp/ct && javac -d /tmp/ct src/OwnerCountCore.java qa/CountSelfTest.java && java -cp /tmp/ct com.fatihkoc.playpanel.owner.CountSelfTest
+          gradle --no-daemon bundleRelease assembleRelease
+          mkdir -p out
+          cp app/build/outputs/bundle/release/app-release.aab out/FK-Panel-1.0.0-1-unsigned.aab
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging app/build/outputs/apk/release/app-release-unsigned.apk | head -3 | tee out/manifest.txt
+          grep -F "package: name='com.fatihkoc.fkpanel' versionCode='1' versionName='1.0.0'" out/manifest.txt
+          python3 - <<'PY'
+          import zipfile
+          with zipfile.ZipFile('out/FK-Panel-1.0.0-1-unsigned.aab') as z:
+              names=z.namelist()
+              assert 'base/manifest/AndroidManifest.xml' in names
+              assert not any('google-services.json' in n for n in names), 'Unapproved SDK configuration embedded'
+              assert not any(n.startswith('META-INF/') and n.endswith(('.RSA','.DSA','.EC','.SF')) for n in names), 'Unexpected signature'
+              assert all(b'QaDemo' not in z.read(n) for n in names if n.startswith('base/dex/') and n.endswith('.dex')), 'Demo class present'
+              print('Unsigned source-only AAB validated; real SDK config still required')
+          PY
+          cd out && sha256sum FK-Panel-1.0.0-1-unsigned.aab > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with: {name: fk-panel-100-unsigned-source-only, path: panel-v117/out/*, retention-days: 14}

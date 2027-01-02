@@ -48,7 +48,7 @@ public final class ProductionOwnerAdapter {
     public ProductionOwnerAdapter(Activity activity,ProductionOwnerConfig cfg,String approvedOwnerEmail){
         if(!OwnerConfig.PACKAGE.equals(activity.getPackageName())||cfg==null)throw new IllegalStateException("Özel sahip yapılandırması eksik");
         this.activity=activity;this.cfg=cfg;
-        FirebaseOptions options=new FirebaseOptions.Builder().setApplicationId(ProductionOwnerConfig.APP).setProjectId(ProductionOwnerConfig.PROJECT).setApiKey(cfg.apiKey).setGcmSenderId(ProductionOwnerConfig.NUMBER).setDatabaseUrl(ProductionOwnerConfig.DB).build();
+        FirebaseOptions options=new FirebaseOptions.Builder().setApplicationId(cfg.appId).setProjectId(ProductionOwnerConfig.PROJECT).setApiKey(cfg.apiKey).setGcmSenderId(ProductionOwnerConfig.NUMBER).setDatabaseUrl(ProductionOwnerConfig.DB).build();
         app=FirebaseApp.initializeApp(activity.getApplicationContext(),options,"fkPanelProductionOwner");
         app.setDataCollectionDefaultEnabled(false);
         appCheck=com.google.firebase.appcheck.FirebaseAppCheck.getInstance(app);

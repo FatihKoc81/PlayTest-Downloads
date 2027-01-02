@@ -47,7 +47,7 @@ public final class OwnerFirebaseAdapter {
     public OwnerFirebaseAdapter(Activity activity,OwnerConfig cfg,String approvedOwnerEmail){
         if(!OwnerConfig.PACKAGE.equals(activity.getPackageName())||cfg==null)throw new IllegalStateException("Özel sahip yapılandırması eksik");
         this.activity=activity;this.cfg=cfg;
-        FirebaseOptions options=new FirebaseOptions.Builder().setApplicationId(OwnerConfig.APP).setProjectId(OwnerConfig.PROJECT).setApiKey(cfg.apiKey).setGcmSenderId(OwnerConfig.NUMBER).setDatabaseUrl(OwnerConfig.DB).build();
+        FirebaseOptions options=new FirebaseOptions.Builder().setApplicationId(cfg.appId).setProjectId(OwnerConfig.PROJECT).setApiKey(cfg.apiKey).setGcmSenderId(OwnerConfig.NUMBER).setDatabaseUrl(OwnerConfig.DB).build();
         app=FirebaseApp.initializeApp(activity.getApplicationContext(),options,"fkPanelOwner");
         app.setDataCollectionDefaultEnabled(false);
         auth=FirebaseAuth.getInstance(app); 
