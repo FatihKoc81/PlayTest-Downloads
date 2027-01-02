@@ -28,8 +28,9 @@ public final class ProductionOwnerAdapter {
     public interface AuthCallback {void result(boolean signedIn,boolean bindingPending,String safeMessage);}
     public interface ResultCallback {void result(Map<String,Counts> counts,boolean verified,String safeMessage);}
     public static final class Counts {
-       public final Long current,today,total,last;public final long sourceTime; public final String label="Play · izinli ölçüm";
-       Counts(Long current,Long today,Long total,Long last,long sourceTime){this.current=current;this.today=today;this.total=total;this.last=last;this.sourceTime=sourceTime;}
+       public final Long current,today,total,last,opensNow,opensToday,opens7;public final long sourceTime; public final String label="Play · izinli ölçüm";
+       Counts(Long current,Long today,Long total,Long last,long sourceTime){this(current,today,total,last,null,null,null,sourceTime);}
+       Counts(Long current,Long today,Long total,Long last,Long opensNow,Long opensToday,Long opens7,long sourceTime){this.current=current;this.today=today;this.total=total;this.last=last;this.opensNow=opensNow;this.opensToday=opensToday;this.opens7=opens7;this.sourceTime=sourceTime;}
     }
     private final Activity activity;
     private final String ownerEmail;
@@ -133,7 +134,7 @@ public final class ProductionOwnerAdapter {
             for(String slug:OwnerCountCore.SLUGS){
                if(generation!=serial)break;
                try{
-                 Reply l=read(slug,token,appToken,serial);
+                 Reply l=read("lastSeen",slug,token,appToken,serial);
                  // Rules enforce the seven-day stale-only delete and claim removal
                  // even when a device resumes between this observation and deletion.
                  if(l.values!=null&&cleanupBudget>0){
@@ -147,9 +148,25 @@ public final class ProductionOwnerAdapter {
                      }
                    }
                  }
+                 // Açılış kayıtları: yeni sürümler her açılışta bir kayıt yazar. Kural yoksa veya okunamazsa yalnız telefon sayısı gösterilir.
+                 Long oNow=null,oToday=null,o7=null;
+                 try{
+                   Reply o=read("opens",slug,token,appToken,serial);
+                   if(o.values!=null&&cleanupBudget>0){
+                     for(Map.Entry<String,?> e:o.values.entrySet()){
+                       if(!(e.getValue() instanceof Map)||!e.getKey().matches("[A-Za-z0-9_-]{8,128}"))continue;
+                       for(Map.Entry<?,?> x:((Map<?,?>)e.getValue()).entrySet()){
+                         if(cleanupBudget<=0||generation!=serial)break;
+                         if(x.getValue() instanceof Number&&((Number)x.getValue()).longValue()<o.serverMillis-604800000L&&String.valueOf(x.getKey()).matches("[A-Za-z0-9_-]{8,40}")){cleanupBudget--;deleteStale("opens/"+slug+"/"+e.getKey()+"/"+x.getKey(),token,appToken,serial);}
+                       }
+                     }
+                   }
+                   long sm=o.serverMillis;
+                   oNow=OwnerCountCore.opens(o.values,sm-OwnerCountCore.WINDOW_MS,sm);oToday=OwnerCountCore.opens(o.values,OwnerCountCore.istanbulMidnight(sm),sm);o7=OwnerCountCore.opens(o.values,sm-604800000L,sm);
+                 }catch(Exception noOpens){/* açılış kaydı kuralı yok veya okunamadı */}
                  Long total=OwnerCountCore.retainedPlay(l.values,l.serverMillis);
-                 if(total==null){out.put(slug,new Counts(null,null,null,null,l.serverMillis));continue;}
-                 out.put(slug,new Counts(OwnerCountCore.recentPlay(l.values,l.serverMillis),OwnerCountCore.today(l.values,l.serverMillis),total,OwnerCountCore.latest(l.values,l.serverMillis),l.serverMillis));
+                 if(total==null){out.put(slug,new Counts(null,null,null,null,oNow,oToday,o7,l.serverMillis));continue;}
+                 out.put(slug,new Counts(OwnerCountCore.recentPlay(l.values,l.serverMillis),OwnerCountCore.today(l.values,l.serverMillis),total,OwnerCountCore.latest(l.values,l.serverMillis),oNow,oToday,o7,l.serverMillis));
                }catch(Exception ignored){/* no credential, URL, pseudonym or exception logs */}
             }
             activity.runOnUiThread(()->{if(session(serial)){busy=false;cb.result(Collections.unmodifiableMap(out),true,"Sahip erişimi doğrulandı · geçerli cihaz belirteci alındı · izinli Play kurulumları");}});
@@ -171,7 +188,7 @@ public final class ProductionOwnerAdapter {
         }finally{h.disconnect();activeConnection=null;}
     }
     private boolean deleteStale(String path,String authToken,String appToken,int serial){
-        if(generation!=serial || !path.matches("(lastSeen/(arena|derbi|fspeed|resetnight|empires|apex|ftv|testpro)/|installApp/)[A-Za-z0-9_-]{8,128}"))return false;
+        if(generation!=serial || !path.matches("(lastSeen/(arena|derbi|fspeed|resetnight|empires|apex|ftv|testpro)/|installApp/)[A-Za-z0-9_-]{8,128}|opens/(arena|derbi|fspeed|resetnight|empires|apex|ftv|testpro)/[A-Za-z0-9_-]{8,128}/[A-Za-z0-9_-]{8,40}"))return false;
         HttpsURLConnection h=null;
         try{
             URL url=new URL(ProductionOwnerConfig.DB+"/v1/play/"+path+".json?auth="+URLEncoder.encode(authToken,"UTF-8"));
@@ -183,10 +200,11 @@ public final class ProductionOwnerAdapter {
     }
     static final class Reply{Map<String,?> values;long serverMillis;}
     // RTDB REST Firebase ID token auth query. Hard-coded TLS host; no redirect, no cache, no URL/token logging.
-    private Reply read(String slug,String token,String appToken,int serial)throws Exception{
+    private Reply read(String node,String slug,String token,String appToken,int serial)throws Exception{
+        if(!"lastSeen".equals(node)&&!"opens".equals(node))throw new SecurityException();
         if(generation!=serial)throw new IOException("Locked");
         if(!Arrays.asList(OwnerCountCore.SLUGS).contains(slug))throw new SecurityException();
-        URL url=new URL(ProductionOwnerConfig.DB+"/v1/play/lastSeen/"+slug+".json?auth="+URLEncoder.encode(token,"UTF-8"));
+        URL url=new URL(ProductionOwnerConfig.DB+"/v1/play/"+node+"/"+slug+".json?auth="+URLEncoder.encode(token,"UTF-8"));
         HttpsURLConnection h=(HttpsURLConnection)url.openConnection();
         activeConnection=h;
         if(generation!=serial){h.disconnect();activeConnection=null;throw new IOException("Locked");}
@@ -196,7 +214,7 @@ public final class ProductionOwnerAdapter {
           long server=h.getHeaderFieldDate("Date",-1L);
           if(server<=0)throw new IOException("Server time unavailable");
           ByteArrayOutputStream buf=new ByteArrayOutputStream();
-          try(InputStream in=h.getInputStream()){byte[] bytes=new byte[4096];for(int got;(got=in.read(bytes))!=-1;){if(buf.size()+got>262144)throw new IOException("Response too large");buf.write(bytes,0,got);}}
+          try(InputStream in=h.getInputStream()){byte[] bytes=new byte[4096];for(int got;(got=in.read(bytes))!=-1;){if(buf.size()+got>1048576)throw new IOException("Response too large");buf.write(bytes,0,got);}}
           String data=buf.toString("UTF-8").trim();
           Reply r=new Reply();r.serverMillis=server;
           r.values="null".equals(data)?null:parse(new JSONObject(data));return r;

@@ -52,6 +52,22 @@ public final class OwnerCountCore {
         for(Object v:lastSeen.values()) if(timestamp(v,1,serverMillis+60_000L)) best=Math.max(best,((Number)v).longValue());
         return best==0?null:best;
     }
+    /** Each open is one record: opens/{app}/{uid}/{openId}=server time. Counts opens in [min,max]. */
+    public static Long opens(Map<String,?> opens,long min,long max) {
+        if(opens==null) return 0L;
+        long n=0;
+        for(Object perInstall:opens.values()){
+            if(!(perInstall instanceof Map)) return null;
+            for(Object t:((Map<?,?>)perInstall).values()){
+                if(!(t instanceof Long || t instanceof Integer)) return null;
+                if(timestamp(t,min,max)) n++;
+            }
+        }
+        return n;
+    }
+    public static long istanbulMidnight(long serverMillis){
+        return Instant.ofEpochMilli(serverMillis).atZone(ZoneId.of("Europe/Istanbul")).toLocalDate().atStartOfDay(ZoneId.of("Europe/Istanbul")).toInstant().toEpochMilli();
+    }
     public static Long today(Map<String,?> lastSeen,long serverMillis) {
         if(lastSeen==null || serverMillis<=0) return null;
         long midnight=Instant.ofEpochMilli(serverMillis).atZone(ZoneId.of("Europe/Istanbul")).toLocalDate().atStartOfDay(ZoneId.of("Europe/Istanbul")).toInstant().toEpochMilli();

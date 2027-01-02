@@ -23,7 +23,9 @@ def check(size):
   by=b(btn[0]);ny=min(b(n)[1] for n in find(r,'Özet')+find(r,'Ayarlar'))
   print(size,'Yenile',by,'menü üstü',ny,'ekran',W,H)
   assert by[3]<=ny and by[1]>0 and by[3]<=H,'Yenile kesik'
-  for t in ['SANAL TELEFON DENEMESİ · ÖRNEK SAYILAR','Son açılış kaydı:','Şimdi','Bugün','7 gün','Son açılış','Kayıt yok']:assert find(r,t),'eksik: '+t
+  for t in ['SANAL TELEFON DENEMESİ · ÖRNEK SAYILAR','Son açılış kaydı:','Şimdi','Bugün','7 gün','Son açılış','Kayıt yok','Büyük sayı: açılış. Her açılış ayrı sayılır; aynı telefondan 5 kez açılırsa 5 görünür. Küçük satır: kaç farklı telefon.']:assert find(r,t),'eksik: '+t
+  arena=[n for n in r.iter('node') if n.get('content-desc')=='ARENA ayrıntı'][0];vals=[n.get('text') for n in arena.iter('node') if n.get('text')]
+  print('ARENA satırı',vals);assert vals[-6:]==['1','1 tel.','5','1 tel.','9','1 tel.'],vals
   shot('ozet-'+size.replace('x','_'))
   # Kaydırınca düğme yerinde kalmalı
   sh('input','swipe',str(W//2),str(H*2//3),str(W//2),str(H//4),'300');time.sleep(1.2)
