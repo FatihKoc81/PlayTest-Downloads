@@ -1,0 +1,37 @@
+name: Publish verified Test Pro Play 1.0.2 binary
+on:
+  push:
+    branches:
+      - chatgpt/test-pro-play-102-distribution
+    paths:
+      - 'distribution/test-pro-1.0.2/**'
+      - '.github/workflows/test-pro-play-102-distribution.yml'
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Reassemble and verify exactly the Play-signed APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat distribution/test-pro-1.0.2/part-* > Test-Pro-1.0.2-Play.apk
+          test "$(wc -c < Test-Pro-1.0.2-Play.apk)" -eq 6074955
+          echo 'e12206205882e018e50313e3de579dee89eac0c1d2975e185d73316773955eeb  Test-Pro-1.0.2-Play.apk' | sha256sum -c -
+      - name: Publish new prerelease without changing existing releases
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=test-pro-v1.0.2-play
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo 'Release already exists; not changing it.'
+            exit 1
+          fi
+          gh release create "$tag" Test-Pro-1.0.2-Play.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title 'Test Pro 1.0.2 (3) - Play-signed APK' --notes 'Google Play imzalı mevcut Test Pro (com.fatihkoc.testpro) 1.0.2, sürüm kodu 3. SHA-256: e12206205882e018e50313e3de579dee89eac0c1d2975e185d73316773955eeb. Eski Test Pro+ değildir.' --prerelease --latest=false
